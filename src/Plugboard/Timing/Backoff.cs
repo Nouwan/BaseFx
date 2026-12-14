@@ -27,7 +27,7 @@ public sealed class Backoff
     /// <returns>TimeSpan with the duration to backoff for this failure</returns>
     public TimeSpan Delay(int failures)
     {
-        int index = Math.Clamp(failures - 1, 0, _delays.Length - 1);
+        int index = Math.Clamp(failures, 1, _delays.Length) - 1;
         return _delays[index];
     }
 }
