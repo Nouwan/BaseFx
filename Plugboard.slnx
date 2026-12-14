@@ -8,6 +8,8 @@
     <Project Path="src/Plugboard.Events.Generator/Plugboard.Events.Generator.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/Plugboard.Tests/Plugboard.Tests.csproj" />
+    <Project Path="tests/Plugboard.CodeAnalysis.Tests/Plugboard.CodeAnalysis.Tests.csproj" />
     <Project Path="tests/Plugboard.Endpoints.Tests/Plugboard.Endpoints.Tests.csproj" />
     <Project Path="tests/Plugboard.Events.Tests/Plugboard.Events.Tests.csproj" />
   </Folder>
