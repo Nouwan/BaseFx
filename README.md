@@ -8,11 +8,12 @@ We expose as much of the original api as feasible while only providing you with 
 
 Plugboard is made up of the following packages:
 
-| Package                  | Description                                           |
-|--------------------------|-------------------------------------------------------|
-| `Plugboard.Endpoints`    | Easily map asp.net minimal api endpoints              |
-| `Plugboard`              | General purpose utilities without dependencies        |
-| `Plugboard.CodeAnalysis` | Utilities for writing source generators and analyzers |
+| Package                  | Description                                                                |
+|--------------------------|-------------------------------------------------------                     |
+| `Plugboard.Endpoints`    | Easily map asp.net minimal api endpoints                                   |
+| `Plugboard.Events`       | Define (durable) events and subscribe one or more handlers                 |
+| `Plugboard`              | Utilities for your own and the other plugboard projects                    |
+| `Plugboard.CodeAnalysis` | Utilities for writing source generators and analyzers                      |
 
 # Endpoints
 Plugboard.Endpoints allows you to set up a asp.net minimal api endpoint in the location that makes sense to you.
