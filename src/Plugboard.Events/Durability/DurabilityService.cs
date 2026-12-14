@@ -1,7 +1,7 @@
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using static Plugboard.Events.Jitter;
+using static Plugboard.Jitter;
 
 namespace Plugboard.Events;
 

@@ -1,7 +1,7 @@
 using System.Collections.Immutable;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
-using Plugboard.Endpoints.Generator.Utils;
+using Plugboard.CodeAnalysis;
 
 namespace Plugboard.Endpoints.Generator;
 
@@ -88,7 +88,7 @@ public sealed class EndpointGenerator : IIncrementalGenerator
         }
 
         var template = new TemplateModel(model.RootNamespace, standaloneEndpoints, groups);
-        context.AddSource("EndpointRegistration.g.cs", TemplateTools.RenderTemplate("EndpointRegistration", template));
+        context.AddSource("EndpointRegistration.g.cs", TemplateTools.RenderTemplate(typeof(EndpointGenerator).Assembly, "EndpointRegistration", template));
     }
 
     private static List<string> StandaloneEndpoints(IEnumerable<EndpointInfo> endpoints) =>

@@ -3,9 +3,9 @@ using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 
-namespace Plugboard.Endpoints.Generator.Utils;
+namespace Plugboard.CodeAnalysis;
 
-internal static class EquatableArray
+public static class EquatableArray
 {
     public static EquatableArray<T> AsEquatableArray<T>(this ImmutableArray<T> array)
         where T : IEquatable<T>
@@ -14,24 +14,24 @@ internal static class EquatableArray
     }
 }
 
-internal readonly struct EquatableArray<T>(ImmutableArray<T> array) : IEquatable<EquatableArray<T>>, IEnumerable<T>
+public readonly struct EquatableArray<T>(ImmutableArray<T> array) : IEquatable<EquatableArray<T>>, IEnumerable<T>
     where T : IEquatable<T>
 {
     private readonly ImmutableArray<T> _array = array;
 
-    /// <sinheritdoc/>
+    /// <inheritdoc/>
     public bool Equals(EquatableArray<T> other)
     {
         return AsSpan().SequenceEqual(other.AsSpan());
     }
 
-    /// <sinheritdoc/>
+    /// <inheritdoc/>
     public override bool Equals([NotNullWhen(true)] object? obj)
     {
         return obj is EquatableArray<T> objAsArray && Equals(objAsArray);
     }
 
-    /// <sinheritdoc/>
+    /// <inheritdoc/>
     public override int GetHashCode()
     {
         if (_array.IsDefaultOrEmpty)

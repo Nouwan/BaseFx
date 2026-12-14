@@ -1,8 +1,8 @@
 using Microsoft.CodeAnalysis;
 
-namespace Plugboard.Events.Generator.Utils;
+namespace Plugboard.CodeAnalysis;
 
-internal static class IncrementalValuesProviderExtensions
+public static class IncrementalValuesProviderExtensions
 {
     extension<T>(IncrementalValuesProvider<T?> source) where T : class
     {

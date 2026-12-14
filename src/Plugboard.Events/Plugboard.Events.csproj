@@ -20,13 +20,20 @@
     </ItemGroup>
 
     <ItemGroup>
+        <ProjectReference Include="..\Plugboard\Plugboard.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
         <InternalsVisibleTo Include="Plugboard.Events.Tests" />
     </ItemGroup>
 
     <ItemGroup>
-        <!-- Runs on this project too, for its own subscriptions; the generator + analyzer assembly ships inside this package under analyzers/dotnet/cs. -->
+        <!-- Runs on this project too, for its own subscriptions; the generator + analyzer assembly and the Plugboard.CodeAnalysis assembly it uses ship inside this package under analyzers/dotnet/cs. -->
         <ProjectReference Include="..\Plugboard.Events.Generator\Plugboard.Events.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" PrivateAssets="all" />
+        <!-- The compiler only loads generator dependencies that are passed as analyzers themselves. -->
+        <ProjectReference Include="..\Plugboard.CodeAnalysis\Plugboard.CodeAnalysis.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" PrivateAssets="all" />
         <None Include="..\Plugboard.Events.Generator\bin\$(Configuration)\netstandard2.0\Plugboard.Events.Generator.dll" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
+        <None Include="..\Plugboard.CodeAnalysis\bin\$(Configuration)\netstandard2.0\Plugboard.CodeAnalysis.dll" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
         <None Include="..\..\README.md" Pack="true" PackagePath="\" Visible="false" />
         <None Include="build\Plugboard.Events.targets" Pack="true" PackagePath="build\" />
     </ItemGroup>

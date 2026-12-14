@@ -2,7 +2,7 @@ using System.Collections.Concurrent;
 using System.Collections.Immutable;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Diagnostics;
-using Plugboard.Endpoints.Generator.Utils;
+using Plugboard.CodeAnalysis;
 using static Plugboard.Endpoints.Generator.Diagnostics;
 
 namespace Plugboard.Endpoints.Generator;

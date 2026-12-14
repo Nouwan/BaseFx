@@ -1,5 +1,7 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/Plugboard/Plugboard.csproj" />
+    <Project Path="src/Plugboard.CodeAnalysis/Plugboard.CodeAnalysis.csproj" />
     <Project Path="src/Plugboard.Endpoints/Plugboard.Endpoints.csproj" />
     <Project Path="src/Plugboard.Endpoints.Generator/Plugboard.Endpoints.Generator.csproj" />
     <Project Path="src/Plugboard.Events/Plugboard.Events.csproj" />

@@ -4,7 +4,7 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Diagnostics;
-using Plugboard.Events.Generator.Utils;
+using Plugboard.CodeAnalysis;
 using static Plugboard.Events.Generator.Diagnostics;
 using static Plugboard.Events.Generator.EventContracts;
 
