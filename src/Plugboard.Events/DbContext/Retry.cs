@@ -1,13 +1,12 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Query;
-using static Plugboard.Events.Jitter;
+using static Plugboard.Jitter;
 
 namespace Plugboard.Events;
 
 internal static class Retry
 {
-    private static readonly TimeSpan[] Delays =
-    [
+    private static readonly Backoff Backoff = new(
         TimeSpan.FromSeconds(1),
         TimeSpan.FromSeconds(2),
         TimeSpan.FromSeconds(5),
@@ -15,14 +14,10 @@ internal static class Retry
         TimeSpan.FromSeconds(30),
         TimeSpan.FromSeconds(60),
         TimeSpan.FromMinutes(5),
-        TimeSpan.FromMinutes(10),
-    ];
+        TimeSpan.FromMinutes(10));
 
-    private static Task WaitAsync(int failures, TimeProvider time, CancellationToken ct)
-    {
-        int index = Math.Min(failures, Delays.Length) - 1;
-        return Task.Delay(Jittered(Delays[index]), time, ct);
-    }
+    private static Task WaitAsync(int failures, TimeProvider time, CancellationToken ct) =>
+        Task.Delay(Jittered(Backoff.Delay(failures)), time, ct);
 
     internal static async Task<bool> SaveChangesRetryAsync(this IEventStoreContext context, TimeProvider time, CancellationToken ct)
     {

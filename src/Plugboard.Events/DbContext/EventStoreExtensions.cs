@@ -4,13 +4,14 @@ namespace Plugboard.Events;
 
 public static class EventStoreExtensions
 {
-    private static readonly int[] BackoffInMinutes = [1, 2, 5, 10, 15, 30, 60];
-
-    private static DateTimeOffset Backoff(int attempts, DateTimeOffset now)
-    {
-        int index = Math.Clamp(attempts - 1, 0, BackoffInMinutes.Length - 1);
-        return now.AddMinutes(BackoffInMinutes[index]);
-    }
+    private static readonly Backoff Backoff = new(
+        TimeSpan.FromMinutes(1),
+        TimeSpan.FromMinutes(2),
+        TimeSpan.FromMinutes(5),
+        TimeSpan.FromMinutes(10),
+        TimeSpan.FromMinutes(15),
+        TimeSpan.FromMinutes(30),
+        TimeSpan.FromMinutes(60));
 
     extension(IEventStoreContext context)
     {
@@ -75,7 +76,7 @@ public static class EventStoreExtensions
         internal Task<int> RetryAsync(EventDelivery delivery, TimeProvider time, CancellationToken ct)
         {
             DateTimeOffset now = time.GetUtcNow();
-            DateTimeOffset? notBefore = Backoff(delivery.Attempts, now);
+            DateTimeOffset? notBefore = now + Backoff.Delay(delivery.Attempts);
 
             return context.WhereUnchanged(delivery)
                 .ExecuteUpdateRetryAsync(setters => setters

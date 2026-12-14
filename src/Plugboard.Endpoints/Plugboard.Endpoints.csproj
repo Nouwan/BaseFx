@@ -14,11 +14,12 @@
     <ItemGroup>
         <FrameworkReference Include="Microsoft.AspNetCore.App" />
 
-        <!-- Build ordering only; the generator + analyzer assembly ships inside this package under analyzers/dotnet/cs. -->
+        <!-- Build ordering only; the generator + analyzer assembly and the Plugboard.CodeAnalysis assembly it uses ship inside this package under analyzers/dotnet/cs. -->
         <ProjectReference Include="..\Plugboard.Endpoints.Generator\Plugboard.Endpoints.Generator.csproj"
                           ReferenceOutputAssembly="false" PrivateAssets="all" />
         <None Include="..\Plugboard.Endpoints.Generator\bin\$(Configuration)\netstandard2.0\Plugboard.Endpoints.Generator.dll"
               Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
+        <None Include="..\Plugboard.CodeAnalysis\bin\$(Configuration)\netstandard2.0\Plugboard.CodeAnalysis.dll" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
         <None Include="..\..\README.md" Pack="true" PackagePath="\" Visible="false" />
     </ItemGroup>
 

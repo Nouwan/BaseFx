@@ -1,5 +1,5 @@
 using Microsoft.CodeAnalysis;
-using Plugboard.Endpoints.Generator.Utils;
+using Plugboard.CodeAnalysis;
 
 namespace Plugboard.Endpoints.Generator;
 

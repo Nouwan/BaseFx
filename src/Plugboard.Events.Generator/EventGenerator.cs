@@ -1,7 +1,7 @@
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
-using Plugboard.Events.Generator.Utils;
+using Plugboard.CodeAnalysis;
 using static Plugboard.Events.Generator.EventContracts;
 
 namespace Plugboard.Events.Generator;
@@ -103,7 +103,7 @@ public sealed class EventGenerator : IIncrementalGenerator
 
         string module = model.RootNamespace.Replace(".", "");
 
-        context.AddSource("Subscriptions.g.cs", TemplateTools.RenderTemplate("Subscriptions",
+        context.AddSource("Subscriptions.g.cs", TemplateTools.RenderTemplate(typeof(EventGenerator).Assembly, "Subscriptions",
             new { model.RootNamespace, Module = module, Accessibility = model.IsPublic ? "public" : "internal", SubscribeMethods = methods, EventContexts = contexts }));
     }
 
@@ -120,7 +120,7 @@ public sealed class EventGenerator : IIncrementalGenerator
             return;
         }
 
-        context.AddSource("SubscriptionInterceptors.g.cs", TemplateTools.RenderTemplate("SubscriptionInterceptors",
+        context.AddSource("SubscriptionInterceptors.g.cs", TemplateTools.RenderTemplate(typeof(EventGenerator).Assembly, "SubscriptionInterceptors",
             new { Interceptors = ordered }));
     }
 

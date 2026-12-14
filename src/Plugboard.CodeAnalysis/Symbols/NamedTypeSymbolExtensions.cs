@@ -1,13 +1,11 @@
 using Microsoft.CodeAnalysis;
 
-namespace Plugboard.Events.Generator.Utils;
+namespace Plugboard.CodeAnalysis;
 
-internal static class ITypeSymbolExtensions
+public static class NamedTypeSymbolExtensions
 {
     extension(INamedTypeSymbol type)
     {
-        public Location Location => type.Locations[0];
-
         public string FullyQualifiedName => type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
     }
 }
