@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
@@ -28,13 +29,12 @@ public static class PlugboardEventsServiceCollectionExtensions
         }
     }
 
-   /// <summary>
-   /// Adds Plugboard.Events to the current IHost
-   /// </summary>
-   /// <param name="services">IServiceCollection to register Plugboard.Events onto</param>
-   /// <param name="configure">Configure plugboard event options</param>
-   /// <typeparam name="TContext">Main EF Context that owns the event tables and migrations</typeparam>
-   /// <returns></returns>
+    /// <summary>
+    /// Adds Plugboard.Events to the current IHost
+    /// </summary>
+    /// <param name="services">IServiceCollection to register Plugboard.Events onto</param>
+    /// <param name="configure">Configure plugboard event options</param>
+    /// <typeparam name="TContext">Main EF Context that owns the event tables and migrations</typeparam>
     public static IServiceCollection AddPlugboardEvents<TContext>(this IServiceCollection services, Action<PlugboardEventsOptions>? configure = null)
         where TContext : DbContext, IEventStoreContext
     {
@@ -63,15 +63,12 @@ public static class PlugboardEventsServiceCollectionExtensions
             provider.GetRequiredService<EventRouter>(),
             provider.GetRequiredService<Func<IEventStoreContext>>(),
             provider.GetRequiredService<TimeProvider>()));
-        services.AddPlugboardEventsEvents();
+        services.AddEvents();
         services.AddHostedService<DurabilityService>();
         return services;
     }
 
-    /// <summary>
-    /// Registers TContext as a context that publishes events when saving changes
-    /// </summary>
-    /// <typeparam name="TContext">Type of the context that should publish events</typeparam>
+    [EditorBrowsable(EditorBrowsableState.Never)]
     public static IServiceCollection AddPublishingContext<TContext>(this IServiceCollection services)
         where TContext : DbContext, IPublishingContext
     {
