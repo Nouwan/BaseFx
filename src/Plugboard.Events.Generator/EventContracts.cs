@@ -7,7 +7,6 @@ internal static class EventContracts
 {
     public const string EventAttributeName = "Plugboard.Events.EventAttribute";
     public const string SubscribeAttributeName = "Plugboard.Events.SubscribeAttribute";
-    public const string PublicRegistrationAttributeName = "Plugboard.Events.PublicEventRegistrationAttribute";
     public const string EventContextInterfaceName = "Plugboard.Events.IPublishingContext";
     public const string BuilderTypeName = "Plugboard.Events.SubscriptionsBuilder";
     public const string SubscribeMethodName = "Subscribe";
