@@ -39,16 +39,16 @@ internal static class EventContracts
             DeclaredAccessibility: Accessibility.Public or Accessibility.Internal,
             Parameters: [{ Type: var parameterType }],
         }
-        && parameterType.ToDisplayString() == BuilderTypeName
+        && (parameterType.ToDisplayString() == BuilderTypeName)
         && !method.ContainingType.IsGenericType;
 
     public static SubscribeCall? GetSubscribeCall(InvocationExpressionSyntax invocation, SemanticModel semanticModel, CancellationToken cancellationToken)
     {
         if (invocation.Expression is not MemberAccessExpressionSyntax { Name.Identifier.ValueText: SubscribeMethodName }
             || semanticModel.GetSymbolInfo(invocation, cancellationToken).Symbol is not IMethodSymbol method
-            || method.ContainingType.ToDisplayString() != BuilderTypeName
-            || method.Name != SubscribeMethodName
-            || invocation.ArgumentList.Arguments.Count != method.Parameters.Length)
+            || (method.ContainingType.ToDisplayString() != BuilderTypeName)
+            || (method.Name != SubscribeMethodName)
+            || (invocation.ArgumentList.Arguments.Count != method.Parameters.Length))
         {
             return null;
         }

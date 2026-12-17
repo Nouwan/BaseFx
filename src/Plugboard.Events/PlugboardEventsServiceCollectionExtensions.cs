@@ -15,10 +15,11 @@ public static class PlugboardEventsServiceCollectionExtensions
         where TContext : DbContext
     {
         public void Configure(IServiceProvider serviceProvider, DbContextOptionsBuilder optionsBuilder) =>
-            optionsBuilder.UsePlugboardEvents(
-                serviceProvider.GetRequiredService<PublishingContextInterceptor>(),
-                serviceProvider.GetRequiredService<PublishingTransactionInterceptor>(),
-                owner: serviceProvider.GetService<EventStoreTypeMarker>()?.ContextType == typeof(TContext));
+            optionsBuilder
+                .AddEventPublishing(
+                    serviceProvider.GetRequiredService<PublishingContextInterceptor>(),
+                    serviceProvider.GetRequiredService<PublishingTransactionInterceptor>())
+                .AddEventTableConventions(owner: serviceProvider.GetService<EventStoreTypeMarker>()?.ContextType == typeof(TContext));
     }
 
     private static void ThrowWhenAlreadyAdded(IServiceCollection services)
