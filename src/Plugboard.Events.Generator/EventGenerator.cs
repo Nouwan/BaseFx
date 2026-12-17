@@ -79,8 +79,13 @@ public sealed class EventGenerator : IIncrementalGenerator
     }
 
     private static INamedTypeSymbol? FindType(INamespaceSymbol @namespace, string name) =>
-        @namespace.GetTypeMembers(name).FirstOrDefault(static type => type.DeclaredAccessibility == Accessibility.Public)
-        ?? @namespace.GetNamespaceMembers().Select(child => FindType(child, name)).FirstOrDefault(static type => type is not null);
+        @namespace
+            .GetTypeMembers(name)
+            .FirstOrDefault(static type => type.DeclaredAccessibility == Accessibility.Public)
+        ?? @namespace
+            .GetNamespaceMembers()
+            .Select(child => FindType(child, name))
+            .FirstOrDefault(static type => type is not null);
 
     private static string? ToSubscribeMethod(GeneratorAttributeSyntaxContext context, CancellationToken _) =>
         context.TargetSymbol is IMethodSymbol method && IsValidSubscribeMethod(method)
@@ -91,7 +96,7 @@ public sealed class EventGenerator : IIncrementalGenerator
     {
         var invocation = (InvocationExpressionSyntax)context.Node;
 
-        if (GetSubscribeCall(invocation, context.SemanticModel, cancellationToken) is not { Handler: { } handler } call
+        if (GetSubscribeCall(invocation, context.SemanticModel, cancellationToken) is not { Handler: { } handler } 
             || DescribeHandler(handler) is not { } signature
             || context.SemanticModel.GetInterceptableLocation(invocation, cancellationToken) is not { } location)
         {
@@ -108,7 +113,7 @@ public sealed class EventGenerator : IIncrementalGenerator
         string delegateType = "global::System.Func<"
             + string.Join(", ", handler.Parameters.Select(static parameter => parameter.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)))
             + ", " + handler.ReturnType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat) + ">";
-        string typedCall = $"typed({string.Join(", ", ["e", .. arguments])})";
+        string typedCall = $"typed({string.Join(", ", arguments.Prepend("e"))})";
 
         return new InterceptorInfo(
             Version: location.Version,
