@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using NUnit.Framework;
 using Plugboard.Events.Tests.ReferencedModule;
@@ -63,4 +64,25 @@ internal sealed class RegistrationTests
         IEnumerable<string> subscriptions = provider.GetServices<Subscription>().Select(static subscription => subscription.Name);
         Assert.That(subscriptions, Has.Exactly(1).EqualTo(ModuleSubscriptions.Name));
     }
+
+    [Test]
+    public void AddPublishingContext_WhenContextHasNoEventQueue_ShouldAddEventDeliveryToModel()
+    {
+        // Arrange
+        using ServiceProvider services = new ServiceCollection()
+            .AddLogging()
+            .AddDbContextFactory<InvoiceContext>(static options => options.UseSqlite("Data Source=:memory:"))
+            .AddPlugboardEvents<ShopContext>()
+            .AddEvents()
+            .BuildServiceProvider();
+
+        // Act
+        using InvoiceContext context = services.GetRequiredService<IDbContextFactory<InvoiceContext>>().CreateDbContext();
+
+        // Assert
+        Assert.That(context.Model.FindEntityType(typeof(EventDelivery)), Is.Not.Null);
+    }
 }
+
+[PublishingContext]
+internal sealed class InvoiceContext(DbContextOptions<InvoiceContext> options) : DbContext(options);

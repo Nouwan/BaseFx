@@ -11,7 +11,7 @@ namespace {{ root_namespace }};
     extension(IServiceCollection services)
     {
         {{~ if has_registration ~}}
-        /// <summary>Registers every IPublishingContext and subscribes every handler declared in this assembly; a second call does nothing.</summary>
+        /// <summary>Registers every [PublishingContext] and subscribes every handler declared in this assembly; a second call does nothing.</summary>
         {{ accessibility }} IServiceCollection Add{{ name }}Events()
         {
             {{~ for context in event_contexts ~}}
@@ -24,9 +24,8 @@ namespace {{ root_namespace }};
                 {{~ end ~}}
             });
         }
-
         {{~ end ~}}
-        /// <summary>Registers the events of this assembly and of every referenced assembly marked with PlugboardModule.</summary>
+
         internal IServiceCollection AddEventModules()
         {
             {{~ if has_registration ~}}
