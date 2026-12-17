@@ -1,6 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using NUnit.Framework;
-using Plugboard.Events.Tests.Warehouse;
+using Plugboard.Events.Tests.ReferencedModule;
 
 namespace Plugboard.Events.Tests;
 
@@ -26,27 +26,27 @@ internal sealed class RegistrationTests
         IServiceCollection services = new ServiceCollection().AddPlugboardEvents<ShopContext>();
 
         // Act
-        services.AddWarehouseEvents();
+        services.AddReferencedModuleEvents();
 
         // Assert
         await using ServiceProvider provider = services.BuildServiceProvider();
         IEnumerable<string> subscriptions = provider.GetServices<Subscription>().Select(static subscription => subscription.Name);
-        Assert.That(subscriptions, Has.Exactly(1).EqualTo(StockSubscriptions.Audit));
+        Assert.That(subscriptions, Has.Exactly(1).EqualTo(ModuleSubscriptions.Name));
     }
 
     [Test]
     public async Task AddModuleEvents_WhenCalledTwice_ShouldRegisterItsSubscriptionsOnce()
     {
         // Arrange
-        IServiceCollection services = new ServiceCollection().AddPlugboardEvents<ShopContext>().AddWarehouseEvents();
+        IServiceCollection services = new ServiceCollection().AddPlugboardEvents<ShopContext>().AddReferencedModuleEvents();
 
         // Act
-        services.AddWarehouseEvents();
+        services.AddReferencedModuleEvents();
 
         // Assert
         await using ServiceProvider provider = services.BuildServiceProvider();
         IEnumerable<string> subscriptions = provider.GetServices<Subscription>().Select(static subscription => subscription.Name);
-        Assert.That(subscriptions, Has.Exactly(1).EqualTo(StockSubscriptions.Audit));
+        Assert.That(subscriptions, Has.Exactly(1).EqualTo(ModuleSubscriptions.Name));
     }
 
     [Test]
@@ -61,6 +61,6 @@ internal sealed class RegistrationTests
         // Assert
         await using ServiceProvider provider = services.BuildServiceProvider();
         IEnumerable<string> subscriptions = provider.GetServices<Subscription>().Select(static subscription => subscription.Name);
-        Assert.That(subscriptions, Has.Exactly(1).EqualTo(StockSubscriptions.Audit));
+        Assert.That(subscriptions, Has.Exactly(1).EqualTo(ModuleSubscriptions.Name));
     }
 }
