@@ -71,7 +71,7 @@ public static class PlugboardEventsServiceCollectionExtensions
 
     [EditorBrowsable(EditorBrowsableState.Never)]
     public static IServiceCollection AddPublishingContext<TContext>(this IServiceCollection services)
-        where TContext : DbContext, IPublishingContext
+        where TContext : DbContext
     {
         services.TryAddSingleton<PublishingContextInterceptor>();
         services.TryAddSingleton<PublishingTransactionInterceptor>();
