@@ -1,0 +1,1682 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plugboard.Events: event flow explainer</title>
+<style>
+  /* Gruvbox: light by default, dark when the system asks for it */
+  :root {
+    color-scheme: light dark;
+    --bg: #f2e5bc; --panel: #fbf1c7; --line: #d5c4a1; --text: #3c3836; --muted: #7c6f64;
+    --accent: #b57614; --accent-text: #fbf1c7; --soft: #ebdbb2;
+    --ok: #79740e; --fail: #9d0006; --warn: #af3a03;
+    --placed: #076678; --placed-bg: #d3dcc0; --shipped: #8f3f71; --shipped-bg: #ecd3c8;
+    --paid: #427b58; --paid-bg: #dbe3b5; --stock: #af3a03; --stock-bg: #f5d7a6; --cancel: #9d0006; --cancel-bg: #f3cdb8;
+    --touch: #f6dc9a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1d2021; --panel: #282828; --line: #504945; --text: #ebdbb2; --muted: #a89984;
+      --accent: #fabd2f; --accent-text: #282828; --soft: #3c3836;
+      --ok: #b8bb26; --fail: #fb4934; --warn: #fe8019;
+      --placed: #83a598; --placed-bg: #2c3b3d; --shipped: #d3869b; --shipped-bg: #45303a;
+      --paid: #8ec07c; --paid-bg: #2f3d2c; --stock: #fe8019; --stock-bg: #4a2f14; --cancel: #fb4934; --cancel-bg: #4a2422;
+      --touch: #4a3d16;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 system-ui, "Segoe UI", sans-serif; }
+  main { height: 100vh; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 12px; padding: 12px 16px; }
+  h1 { font-size: 18px; margin: 0; white-space: nowrap; }
+  h2 { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 0 10px; display: flex; align-items: center; gap: 10px; }
+  h2 .spacer { flex: 1; }
+  h2 label { text-transform: none; letter-spacing: 0; font-weight: 400; }
+  h3 { font-size: 13px; margin: 0 0 6px; font-family: ui-monospace, Consolas, monospace; }
+  h3 small { font-family: system-ui, sans-serif; font-weight: 400; color: var(--muted); margin-left: 6px; }
+  p { margin: 0 0 8px; }
+  code { font-family: ui-monospace, Consolas, monospace; font-size: .92em; }
+  button, select, input[type=number] { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; }
+  button { cursor: pointer; }
+  button:hover:not(:disabled) { border-color: var(--accent); }
+  button:disabled { opacity: .45; cursor: default; }
+  button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); font-weight: 600; }
+  button.small, select.small { padding: 2px 8px; font-size: 13px; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; min-width: 0; }
+
+  .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; padding: 8px 14px; }
+  .bar .group { display: flex; align-items: center; gap: 6px; }
+  .bar .clock { font: 600 20px ui-monospace, Consolas, monospace; min-width: 104px; }
+  .bar .speed button.on { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+  .bar .spacer { flex: 1; }
+  .bar label { color: var(--muted); font-size: 13px; }
+
+  .cols { display: grid; grid-template-columns: minmax(300px, 390px) minmax(610px, 1fr) minmax(610px, 1.15fr); gap: 12px; min-height: 0; }
+  .col { display: flex; flex-direction: column; gap: 12px; min-height: 0; min-width: 0; }
+  .fill-col { flex: 1 1 0; min-height: 0; overflow-y: auto; }
+  /* One scrollbar per column: the panel scrolls, nothing inside it does. The view switch stays in sight. */
+  #mainPanel > h2 { position: sticky; top: -14px; z-index: 2; background: var(--panel); margin: -14px -14px 0; padding: 14px 14px 10px; }
+
+  .step { background: var(--soft); border-left: 4px solid var(--accent); border-radius: 6px; padding: 10px 12px; margin: 0 0 12px;
+    min-height: 96px; flex: none; }
+  .nowstep.warn { color: var(--warn); }
+  .nowstep { text-transform: none; letter-spacing: 0; font-weight: 400; font-size: 12px; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .logbar { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin: 0 0 6px; padding: 0 2px 6px;
+    border-bottom: 1px solid var(--line); font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); }
+  .logbar label { display: flex; gap: 6px; align-items: center; white-space: nowrap; text-transform: none; letter-spacing: 0; font-size: 12px; cursor: pointer; }
+  .step .meta { color: var(--muted); font-size: 13px; }
+  .step strong { font-size: 16px; display: block; margin: 2px 0 4px; }
+  .step p { font-size: 14px; line-height: 1.45; margin: 4px 0 0; }
+  .step .note { color: var(--warn); font-size: 13px; margin: 6px 0 0; }
+
+  .evt { border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; margin: 8px 0; min-height: 86px; }
+  select.wide { width: 100%; }
+  .pubrow { display: flex; align-items: center; gap: 6px; }
+  .tabs { display: flex; gap: 4px; text-transform: none; letter-spacing: 0; }
+  .tabs button.on { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+  #timers:empty { display: none; }
+  #timers:empty + .pubrow { margin-top: 0; }
+  #timers { border: 0; padding: 0 4px 0 0; min-height: 0; display: grid; gap: 8px; }
+  .evt .sub.timerrow { grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 6px 8px; font-size: 13px; padding: 8px 10px;
+    background: var(--soft); border: 1px solid var(--line); border-left: 4px solid var(--event, var(--muted)); border-radius: 8px; }
+  .timerrow:has([data-at-on]:not(:checked)) { opacity: .6; }
+  .timerrow label { display: flex; align-items: center; gap: 6px; color: var(--muted); white-space: nowrap; }
+  .timerrow small { color: var(--muted); font: 12px ui-monospace, Consolas, monospace; text-align: right; }
+  .timerrow input[type=number] { width: 58px; padding: 2px 6px; }
+  .timerrow select { min-width: 0; width: 100%; }
+  .timerrow .second { grid-column: 1 / -1; display: flex; gap: 8px; align-items: center; }
+  .timerrow .second label:last-child { flex: 1; min-width: 0; }
+  .timerrow .skip { color: var(--fail); }
+  .foldable { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+  .foldable:not(.folded) { min-height: 190px; }
+  .foldable.folded { flex: none; }
+  .col.side { overflow-y: auto; scrollbar-width: thin; }
+  .col.side > * { flex-shrink: 0; }
+  .col.side > .foldable:not(.folded) { flex: 1 0 190px; }
+  .folded h2 { margin-bottom: 0; }
+  .panel.folded > :not(h2) { display: none; }
+  #simCount { margin-left: 6px; color: var(--accent); }
+  .pubrow button { white-space: nowrap; }
+  .foldable.folded .foldbody { display: none; }
+  .foldbody { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; scrollbar-width: thin; }
+  button.fold { background: none; border: 0; padding: 0; font: inherit; color: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; }
+  button.fold:hover { color: var(--text); }
+  .fold .caret::before { content: '▾'; display: inline-block; width: 14px; }
+  .folded .fold .caret::before { content: '▸'; }
+  .simsec .secbody { padding: 4px 0 2px; }
+  .simsec.folded .secbody { display: none; }
+  .simsec.folded > .cap .caret::before { content: '▸'; }
+  .simsec .secbody > .hint { margin: 2px 0 10px; }
+  .simsec .pubrow { margin-bottom: 4px; }
+  .rategroup { margin: 0 0 12px; padding: 0 0 10px; border-bottom: 1px dashed var(--line); }
+  .rategroup:last-child { border-bottom: 0; margin-bottom: 0; }
+  .rategroup .chip { margin-bottom: 4px; }
+  .rate { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); padding: 3px 0 3px 6px; }
+  .rate span { width: 104px; font: 12px ui-monospace, Consolas, monospace; }
+  .rate input { flex: 1; min-width: 0; height: 16px; margin: 0; background: none; cursor: pointer; -webkit-appearance: none; appearance: none;
+    --fill: calc((var(--value, 0) * 1%)); }
+  .rate input::-webkit-slider-runnable-track { height: 4px; border-radius: 2px;
+    background: linear-gradient(to right, var(--fail) var(--fill), var(--line) var(--fill)); }
+  .rate input::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; margin-top: -5px; border-radius: 50%; border: 0; background: var(--fail); }
+  .rate input::-moz-range-track { height: 4px; border-radius: 2px; background: var(--line); }
+  .rate input::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--fail); }
+  .rate input::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; border: 0; background: var(--fail); }
+  .rate b { min-width: 38px; text-align: right; color: var(--text); font: 12px ui-monospace, Consolas, monospace; }
+  .evt .sub { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; padding: 3px 0; }
+  .evt .sub span { font-family: ui-monospace, Consolas, monospace; font-size: 13px; }
+  .evt .sub em { font-style: normal; font-family: system-ui, sans-serif; color: var(--muted); display: block; font-size: 12px; }
+
+  .table { margin-bottom: 18px; font-size: 13px; }
+  .row { display: grid; gap: 0 8px; align-items: center; padding: 0 8px; min-height: 31px; border-bottom: 1px solid var(--line); overflow: hidden; font-family: ui-monospace, Consolas, monospace; }
+  .row.head { font-family: system-ui, sans-serif; color: var(--muted); font-weight: 600; min-height: 26px; }
+  .row > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row > span.wrap { white-space: normal; overflow-wrap: anywhere; font-family: system-ui, sans-serif; padding: 4px 0; }
+  .row small { color: var(--muted); font-family: system-ui, sans-serif; }
+  .row small.late { color: var(--fail); font-weight: 600; }
+  .row.touched { background: var(--touch); }
+  button.danger { color: var(--fail); border-color: var(--fail); }
+  button.danger:hover { background: var(--fail); color: var(--panel); }
+  .row { transition: background-color .5s; }
+  .t-nodes .row { grid-template-columns: minmax(0, 330px) 1fr; }
+  .t-nodes .row span:first-child { overflow: hidden; text-overflow: ellipsis; }
+  .t-dead .row { grid-template-columns: 152px minmax(90px, 1fr) 60px minmax(110px, 1.4fr); }
+  .row > span.retry { grid-column: 1 / -1; display: flex; justify-content: flex-end; align-items: center; gap: 6px; padding: 0 0 6px; overflow: visible; }
+  .retry select, .retry button { font-family: system-ui, sans-serif; }
+  .t-queue .row { grid-template-columns: 142px minmax(84px, 1fr) 58px 116px 124px; }
+  .null { color: var(--muted); font-style: italic; }
+  .empty { display: none; color: var(--muted); font-style: italic; font-size: 13px; padding: 6px 8px; }
+  .rows:empty + .empty { display: block; }
+
+  .chip { display: inline-flex; align-items: center; gap: 4px; position: relative; overflow: hidden; border-radius: 999px; padding: 1px 9px; font: 600 12px ui-monospace, Consolas, monospace; white-space: nowrap; }
+  .chip small { font-weight: 400; opacity: .85; }
+  .chip.e-OrderPlaced { background: var(--placed-bg); color: var(--placed); }
+  .chip.e-OrderShipped { background: var(--shipped-bg); color: var(--shipped); }
+  .chip.e-PaymentReceived { background: var(--paid-bg); color: var(--paid); }
+  .chip.e-StockChanged { background: var(--stock-bg); color: var(--stock); }
+  .chip.e-OrderCancelled { background: var(--cancel-bg); color: var(--cancel); }
+  .chip.e-AddAuditLog { background: var(--soft); color: var(--muted); }
+  .chip.stuck { outline: 2px dashed var(--warn); outline-offset: -2px; }
+  .chip .fill { position: absolute; inset: 0 auto 0 0; width: 0; background: currentColor; opacity: .28; }
+  .chip .txt { position: relative; }
+
+  .hosts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
+  .host { border: 1px solid var(--line); border-radius: 8px; padding: 12px; transition: box-shadow .4s, background-color .4s; }
+  .host.touched { box-shadow: 0 0 0 2px var(--accent); }
+  .host.down { background: var(--soft); }
+  .host-head { display: flex; align-items: center; gap: 6px; margin-bottom: 2px; }
+  .nodeid { font: 11px ui-monospace, Consolas, monospace; color: var(--muted); margin-bottom: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .host-head > * { white-space: nowrap; }
+  .host-head b { font: 600 13px ui-monospace, Consolas, monospace; }
+  .host-head .badge { letter-spacing: .02em; }
+  .host-head .spacer { flex: 1; }
+  .badge { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; padding: 1px 7px; border-radius: 4px; border: 1px solid currentColor; }
+  .badge.running { color: var(--ok); } .badge.nodb { color: var(--warn); } .badge.crashed { color: var(--fail); } .badge.stopped { color: var(--muted); }
+  .cap { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); margin: 10px 0 4px; }
+  button.cap { display: block; width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid var(--line); border-radius: 0; padding: 8px 0 0; cursor: pointer; }
+  button.cap:hover { color: var(--text); }
+  .cap .caret::before { content: '▾'; display: inline-block; width: 14px; }
+  .hide-queues [data-section="queues"] .caret::before, .hide-internal [data-section="internal"] .caret::before,
+  .hide-timers [data-section="timers"] .caret::before { content: '▸'; }
+  .hide-queues .sec-queues, .hide-internal .sec-internal, .hide-timers .sec-timers { display: none; }
+  .lane .wk { color: var(--muted); font: 11px ui-monospace, Consolas, monospace; min-width: 24px; }
+  .lane .wk.busy { color: var(--text); }
+  .total { font: 600 12px ui-monospace, Consolas, monospace; color: var(--accent); margin: 0 2px; }
+  .stats i { font-style: normal; font-size: 12px; }
+  .lane, .lanehead { display: grid; grid-template-columns: 134px 46px minmax(0, 1fr); gap: 6px; }
+  .lane { align-items: center; padding: 4px 0; border-top: 1px dashed var(--line); font-size: 12px; }
+  .lane .name { font-family: ui-monospace, Consolas, monospace; }
+  .lane .name em { display: block; font-style: normal; font-family: system-ui, sans-serif; color: var(--muted); font-size: 11px; }
+  .lane .cell { display: flex; flex-wrap: nowrap; overflow: hidden; gap: 4px; height: 22px; align-items: center; }
+  .lane .cell.count { font: 600 13px ui-monospace, Consolas, monospace; }
+  .lane .cell:empty::before { content: '–'; color: var(--muted); }
+  .lanehead { font-size: 11px; color: var(--muted); white-space: nowrap; }
+  .timer { display: grid; grid-template-columns: 118px 1fr 52px; gap: 8px; align-items: center; font-size: 12px; padding: 2px 0; }
+  .timer .left { color: var(--muted); text-align: right; font-family: ui-monospace, Consolas, monospace; }
+  .subcap { font-size: 11px; font-weight: 600; color: var(--muted); margin: 8px 0 2px; padding-top: 6px; border-top: 1px solid var(--line); }
+  .subcap small, .cap small { font-weight: 400; text-transform: none; letter-spacing: 0; margin-left: 4px; }
+  .stats { display: flex; gap: 14px; color: var(--muted); font-size: 13px; }
+  .stats b { color: var(--text); font: 600 14px ui-monospace, Consolas, monospace; margin-left: 4px; }
+  .kind.k-clash { color: var(--fail); }
+  .cfgrow .plain { color: var(--text); font-size: 13px; }
+  .chip.int { background: var(--soft); color: var(--accent); padding: 0 7px; font-size: 11px; }
+  .kind.k-tick { color: var(--muted); }
+  .check { align-items: center; gap: 5px; color: var(--muted); font-size: 12px; cursor: pointer; }
+  dialog#config { width: min(620px, 94vw); max-height: 92vh; overflow: auto; color: var(--text); padding: 16px 18px; }
+  dialog#config::backdrop { background: rgb(0 0 0 / .55); }
+  dialog#config h2 { display: flex; align-items: center; gap: 6px; }
+  dialog#config h3 { font-size: 13px; margin: 14px 0 6px; font-family: ui-monospace, Consolas, monospace; }
+  .cfgrow { display: grid; grid-template-columns: 1fr 90px 60px; gap: 8px; align-items: center; padding: 3px 0; font-size: 13px; }
+  .cfgrow span { color: var(--muted); font-size: 12px; } .cfgrow b { grid-column: 2 / 4; font-weight: 400; color: var(--muted); }
+  .cfgsub { display: grid; grid-template-columns: 1fr 96px 96px 80px; gap: 8px; align-items: center; padding: 4px 0; border-top: 1px dashed var(--line); font-size: 13px; }
+  .cfgsub.head { border: 0; color: var(--muted); font-size: 12px; }
+  .cfgsub small { display: block; color: var(--muted); font-size: 11px; } .cfgsub .muted { color: var(--muted); font-size: 12px; }
+  .cfgrow input, .cfgsub input { width: 68px; padding: 2px 6px; }
+  .cfgrow input { width: 80px; }
+  .track { height: 7px; background: var(--soft); border-radius: 4px; overflow: hidden; border: 1px solid var(--line); }
+  .track i { display: block; height: 100%; width: 0; background: var(--accent); }
+  .host-actions { display: flex; gap: 6px; }
+  .host-actions button.icon { flex: 0 0 34px; padding: 2px 0; display: grid; place-items: center; color: var(--ok); }
+  .host-actions button.icon.off { color: var(--fail); border-color: var(--fail); }
+  .host-actions button.icon svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+  .host-actions button.icon.off svg { opacity: .9; }
+  .host-actions button { flex: 1 1 auto; padding: 2px 4px; font-size: 12px; white-space: nowrap; }
+  .downwrap { position: relative; }
+  .ghost { visibility: hidden; }
+  .gone { color: var(--muted); font-size: 13px; margin: 0; position: absolute; inset: 8px 0 0 0; }
+
+  .hint { color: var(--muted); font-size: 12px; margin: -4px 0 8px; }
+  .log { list-style: none; margin: 0; padding: 0; }
+  .log li { display: grid; grid-template-columns: 62px 1fr; gap: 2px 8px; align-items: baseline; padding: 4px 6px; border-radius: 6px; cursor: pointer; font-size: 13px; overflow: hidden; }
+  .log li:hover { background: var(--soft); }
+  .log li.current { background: var(--soft); box-shadow: inset 3px 0 0 var(--accent); }
+  .log li.future { opacity: .5; }
+  .log .t { color: var(--muted); font: 12px ui-monospace, Consolas, monospace; }
+  .kind { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin-right: 6px; }
+  .kind.k-publish, .kind.k-run, .kind.k-timer { color: var(--accent); } .kind.k-ok { color: var(--ok); }
+  .kind.k-fail, .kind.k-db { color: var(--warn); } .kind.k-dead { color: var(--fail); }
+  details { color: var(--muted); font-size: 12px; flex: none; }
+  details summary { cursor: pointer; }
+  details p { margin: 6px 0 0; }
+
+  @keyframes row-in { from { opacity: 0; max-height: 0; min-height: 0; } to { opacity: 1; max-height: 120px; } }
+  @keyframes row-out { from { opacity: 1; max-height: 120px; } to { opacity: 0; max-height: 0; min-height: 0; padding-top: 0; padding-bottom: 0; border-width: 0; } }
+  @keyframes pop-in { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: scale(1); } }
+  @keyframes pop-out { from { opacity: 1; } to { opacity: 0; transform: scale(.6); } }
+  @keyframes card-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  @keyframes card-out { from { opacity: 1; } to { opacity: 0; transform: scale(.97); } }
+  .row.enter, .log li.enter { animation: row-in .3s ease-out; }
+  .row.leave, .log li.leave { animation: row-out .28s ease-in forwards; pointer-events: none; }
+  .chip.enter { animation: pop-in .25s ease-out; }
+  .chip.leave { animation: pop-out .2s ease-in forwards; }
+  .host.enter { animation: card-in .3s ease-out; }
+  .host.leave { animation: card-out .25s ease-in forwards; pointer-events: none; }
+  @media (prefers-reduced-motion: reduce) { .enter, .leave { animation-duration: .01s !important; } }
+
+  @media (max-width: 1590px), (max-height: 620px) {
+    main { height: auto; }
+    .cols { grid-template-columns: minmax(0, 1fr); }
+    .fill-col, .foldable { flex: none; overflow: visible; }
+    .foldbody { flex: none; overflow: visible; }
+    .col.side { overflow: visible; }
+    .col.side > .foldable:not(.folded) { flex: none; min-height: 0; }
+    #mainPanel > h2 { position: static; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <section class="panel bar">
+    <h1>Plugboard.Events: event flow explainer</h1>
+    <div class="group">
+      <button id="play" class="primary" data-act="play">Pause</button>
+      <button data-act="back" title="Previous step (left arrow)">Back</button>
+      <button data-act="next" title="Next step (right arrow)">Next step</button>
+    </div>
+    <div class="clock" id="clock" title="Simulated time, starting at your local time">00:00:00</div>
+    <div class="group speed" id="speeds"><label>Speed</label></div>
+    <button class="danger" data-act="reset" title="Start over: clears the tables, the nodes and the log">Reset</button>
+    <div class="spacer"></div>
+    <div class="stats">
+      <span title="Events published: by you, by timers and by handlers as a follow-up. An event with three handlers counts once">Events <b id="statEvents">0</b></span>
+      <span title="Handler runs that finished, successful or not. The package's own handlers are not counted">Handlers ran <b id="statRuns">0</b></span>
+      <span title="A claim that lost: another node changed the row between the check reading it and the claim reserving it. The percentage is against handlers ran">Collisions <b id="statCollisions">0</b><i id="pctCollisions"></i></span>
+      <span title="Durable deliveries whose handler ran to the end more than once, for example when the result could not be stored and another node took the row over. The percentage is against handlers ran">Executed twice <b id="statTwice">0</b><i id="pctTwice"></i></span>
+    </div>
+    <button data-act="config" title="Package options and handler settings">Config</button>
+  </section>
+
+  <div class="cols">
+    <div class="col side">
+      <section class="panel" id="publishPanel">
+        <h2><button class="fold" data-act="fold" data-target="publishPanel"><span class="caret"></span>Publish an event</button></h2>
+        <div>
+          <select id="pubEvent" class="wide" aria-label="Event"></select>
+          <div class="evt" id="pubsubs"></div>
+          <div class="pubrow"><span id="pubhost"></span><span class="spacer"></span>
+            <button class="primary small" data-act="publish">Publish</button>
+            <button class="small" data-act="publishall" title="Publish this event once on every running node that accepts requests">On all nodes</button></div>
+        </div>
+      </section>
+      <section class="panel folded" id="simulatePanel">
+        <h2><button class="fold" data-act="fold" data-target="simulatePanel"><span class="caret"></span>Simulate<span id="simCount"></span></button></h2>
+        <div>
+          <p class="hint">Everything in this box only applies to simulated traffic. It keeps running while the box is closed.</p>
+          <div class="simsec" id="simTimers">
+            <button class="cap" data-act="fold" data-target="simTimers"><span class="caret"></span>Timers <small>each publishes an event every few seconds</small></button>
+            <div class="secbody">
+              <div class="evt" id="timers"></div>
+              <div class="pubrow"><button class="small" data-act="addtimer">Add timer</button><span class="spacer"></span>
+                <span class="hint" id="timersHint"></span></div>
+            </div>
+          </div>
+          <div class="simsec" id="simRates">
+            <button class="cap" data-act="fold" data-target="simRates"><span class="caret"></span>Failure rates <small>chance that a handler run throws</small></button>
+            <div class="secbody">
+              <p class="hint">For events published by a timer and what their handlers publish, and for a dead letter retried with "use failure rate". Applies at once, also to events already waiting or being retried. Events you publish yourself use the choice you make there.</p>
+              <div id="rates"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <details class="panel">
+        <summary>About this simulation</summary>
+        <p>Publish an event, choose how its handlers behave, crash a node, and watch the tables, the queues and the timers.
+          Times are in your local time and start when the page loads. Durations start at the package defaults and can be changed under Config: heartbeat every 10 s, a node is dead
+          after 60 s without one, checks every 30 s and the stale check every 10 min (each ±20% per node), retries after 1, 2, 5, 10, 15, 30
+          and 60 min, then every 60 min. send-mail allows 12 attempts, so with "always fails" it reaches the 60 min wait five times before it is dead-lettered.</p>
+        <p>Simplified: a handler is picked up after 0.5 s and takes a fixed time (by default stock-cache 3 s, dashboard 4 s, mark-paid 5 s, send-mail 6 s, notify 8 s), the package's own handlers take 1.5 s (0.3 s per claim) where the real ones take milliseconds, so you can see them and so two claims can collide, a check reserves what it finds in the same step, every
+          node runs the same subscriptions, and events are published outside a transaction. The database icon on a node takes the connection away from that node only; the database and the other nodes keep working. Only the publishing node gets an event in memory;
+          other nodes see durable rows through their checks. A node that restarts gets a new node id, which is what Recover shows.</p>
+      </details>
+    </div>
+
+    <div class="col">
+      <section class="panel fill-col" id="mainPanel">
+        <h2><span class="tabs"><button class="small on" data-act="view" data-view="db">Database</button><button
+          class="small" data-act="view" data-view="log">Log</button></span>
+          <span class="spacer"></span><span class="nowstep" id="nowStep" title="The step you are looking at. Open Log for its explanation"></span></h2>
+        <div id="viewLog" hidden>
+          <div class="step" id="step"></div>
+          <div class="logbar"><span title="Newest first. Click a step to see that moment; the simulation pauses until you press Play. While playing, the list refreshes about once a second and holds still under the pointer.">Steps, newest first</span>
+            <label class="check" title="Also show the runs of the package's own handlers that changed nothing, such as every heartbeat and every check that found no rows">
+              <input type="checkbox" id="showTicks"> show internal log</label></div>
+          <ol class="log" id="log"></ol>
+        </div>
+        <div id="viewDb">
+        <div class="table t-nodes">
+          <h3>Nodes <b class="total" id="count-nodes">0</b> <small id="nodesHint"></small></h3>
+          <div class="row head"><span>Id</span><span>LastSeen</span></div>
+          <div class="rows" id="rows-nodes"></div><div class="empty">No rows</div>
+        </div>
+        <div class="table t-dead">
+          <h3>DeadLetters <b class="total" id="count-dead">0</b> <small>deliveries that failed for the last time</small></h3>
+          <div class="row head"><span>Event</span><span>Subscription</span><span>Attempts</span><span>Error</span></div>
+          <div class="rows" id="rows-dead"></div><div class="empty">No rows</div>
+        </div>
+        <div class="table t-queue">
+          <h3>EventQueue <b class="total" id="count-queue">0</b> <small>one row per durable delivery that is not finished</small></h3>
+          <div class="row head"><span>Event</span><span>Subscription</span><span>Attempts</span><span>LockedBy</span><span>NotBefore</span></div>
+          <div class="rows" id="rows-queue"></div><div class="empty">No rows</div>
+        </div>
+        </div>
+      </section>
+    </div>
+
+    <div class="col">
+      <section class="panel fill-col">
+        <h2>Nodes <button class="small" id="addHost" data-act="addhost">Add node</button></h2>
+        <div class="hosts" id="hosts"></div>
+      </section>
+    </div>
+  </div>
+</main>
+<dialog id="config" class="panel">
+  <h2>Config <span class="spacer"></span><button class="small" data-act="defaults">Defaults</button>
+    <form method="dialog"><button class="small primary">Close</button></form></h2>
+  <h3>PlugboardEventsOptions</h3>
+  <div id="cfgOptions"></div>
+  <h3>Internal handlers (simulation only)</h3>
+  <div id="cfgSim"></div>
+  <p class="hint">In the package these take milliseconds. They are slow here so you can see them, and so two claims for the same row can overlap.</p>
+  <h3>Handlers</h3>
+  <div id="cfgSubs"></div>
+  <p class="hint">Changes apply at once: a changed interval restarts that timer on every running node, a changed handler counts from its next run.
+    The package itself reads its options once, when the node starts.</p>
+</dialog>
+
+<script>
+'use strict';
+
+const SEC = 1000, MIN = 60 * SEC;
+const PICKUP = 500, BATCH = 10, MAX_HOSTS = 10;
+// PlugboardEventsOptions, in seconds. NodeTimeout is not an option: it is six heartbeats.
+const OPTIONS = [
+  { key: 'heartbeat', name: 'HeartbeatInterval', value: 10 },
+  { key: 'deadhost', name: 'DeadHostCheckInterval', value: 30 },
+  { key: 'postponed', name: 'PostponedCheckInterval', value: 30 },
+  { key: 'unclaimed', name: 'UnclaimedCheckInterval', value: 30 },
+  { key: 'stale', name: 'StaleCheckInterval', value: 600 },
+  { key: 'staleTimeout', name: 'StaleDeliveryTimeout', value: 3600 },
+  { key: 'concurrency', name: 'Concurrency', value: 2, unit: 'workers', max: 8 },
+  // Not package options: how long the package's own handlers take here. In reality that is milliseconds.
+  { key: 'check', name: 'Heartbeat, check and release handlers take', value: 1.5, sim: true, min: 0.1, max: 30, step: 0.1 },
+  { key: 'claim', name: 'Claim handler takes, per row', value: 0.3, sim: true, min: 0.1, max: 30, step: 0.1 },
+];
+const config = Object.fromEntries(OPTIONS.map(option => [option.key, option.value]));
+let configRev = 0;
+const nodeTimeout = () => 6 * config.heartbeat * SEC;
+const span = ms => (ms < 2 * MIN ? `${ms / SEC} s` : (ms < 120 * MIN ? `${+(ms / MIN).toFixed(1)} min` : `${+(ms / 60 / MIN).toFixed(1)} h`));
+const BACKOFF = [1, 2, 5, 10, 15, 30, 60].map(minutes => minutes * MIN);
+const SPEEDS = [1, 2, 5, 8];
+const ALWAYS = 99;
+const HOST_NAMES = ['web-01', 'web-02', 'worker-01', 'worker-02', 'web-03', 'worker-03', 'web-04', 'worker-04', 'web-05', 'worker-05'];
+
+const TIMERS = [
+  { key: 'heartbeat', label: 'Heartbeat', jitter: false },
+  { key: 'postponed', label: 'Postponed check', jitter: true },
+  { key: 'unclaimed', label: 'Unclaimed check', jitter: true },
+  { key: 'deadhost', label: 'Dead host check', jitter: true },
+  { key: 'stale', label: 'Stale check', jitter: true },
+];
+// The package's own subscriptions: all not durable with one worker. A timer only publishes the event; these handle it.
+const INTERNAL = [
+  { sub: 'heartbeat', timer: 'heartbeat', on: 'HeartbeatDue' },
+  { sub: 'postponed-check', timer: 'postponed', on: 'PostponedCheckDue' },
+  { sub: 'unclaimed-check', timer: 'unclaimed', on: 'UnclaimedCheckDue' },
+  { sub: 'dead-host-check', timer: 'deadhost', on: 'DeadHostCheckDue' },
+  { sub: 'dead-host-release', on: 'DeadHostFound' },
+  { sub: 'stale-check', timer: 'stale', on: 'StaleCheckDue' },
+  { sub: 'unknown-node-release', on: 'StaleCheckDue' },
+  { sub: 'claim', on: 'ClaimableEventFound' },
+];
+
+const SUBS = {
+  'send-mail': { event: 'OrderPlaced', durable: true, maxAttempts: 12, handle: 6 * SEC, db: false },
+  'reserve-order': { event: 'OrderPlaced', durable: true, maxAttempts: 5, handle: 3 * SEC, db: true, publishes: ['AddAuditLog', 'StockChanged'] },
+  'dashboard': { event: 'OrderPlaced', durable: false, handle: 4 * SEC, db: false },
+  'notify': { event: 'OrderShipped', durable: true, maxAttempts: 3, handle: 8 * SEC, db: true },
+  'mark-paid': { event: 'PaymentReceived', durable: true, maxAttempts: 5, handle: 5 * SEC, db: true, publishes: ['AddAuditLog'] },
+  'stock-cache': { event: 'StockChanged', durable: false, handle: 3 * SEC, db: true },
+  'cancel-order': { event: 'OrderCancelled', durable: true, maxAttempts: 5, handle: 3 * SEC, db: true, publishes: ['AddAuditLog', 'StockChanged'] },
+  'refund': { event: 'OrderCancelled', durable: true, maxAttempts: 5, handle: 7 * SEC, db: true, publishes: ['AddAuditLog'] },
+  'restock': { event: 'OrderCancelled', durable: true, maxAttempts: 5, handle: 4 * SEC, db: true, publishes: ['AddAuditLog'] },
+  'archive-order': { event: 'OrderCancelled', durable: true, maxAttempts: 8, handle: 2 * SEC, db: true, publishes: ['AddAuditLog'] },
+  'cancel-view': { event: 'OrderCancelled', durable: false, handle: 3 * SEC, db: true },
+  'push-notice': { event: 'OrderCancelled', durable: false, handle: 2 * SEC, db: false },
+  // The handlers that change business data publish AddAuditLog as their last step (see publishes); you can publish it yourself as well.
+  'audit-log': { event: 'AddAuditLog', durable: true, maxAttempts: 5, handle: 1 * SEC, db: true },
+};
+const AUDIT = 'audit-log';
+const EVENTS = ['OrderPlaced', 'OrderShipped', 'PaymentReceived', 'StockChanged', 'OrderCancelled', 'AddAuditLog'];
+const KINDS = { publish: 'publish', run: 'handler', ok: 'handled', fail: 'failed', dead: 'dead letter', timer: 'timer', tick: 'timer', clash: 'collision', host: 'node', db: 'database' };
+const SUB_DEFAULTS = structuredClone(SUBS);
+const DB_BACKOFF = [1, 2, 5, 10, 30, 60, 300, 600].map(seconds => seconds * SEC);
+const describe = (definition, long) => (definition.durable ? `durable · max ${definition.maxAttempts}${long ? ' attempts' : ''}` : 'not durable') +
+  ' · ' + (definition.db ? (long ? 'uses the database' : 'uses db') : (long ? 'does not use the database' : 'no db')) +
+  (long ? ` · takes ${definition.handle / SEC} s` : '');
+
+let state, log, cursor, playing, speed = 1, notice = '', dirty = true;
+const plan = {}, deadPlan = {};
+const FAIL_OPTIONS = [[0, 'handler succeeds'], [1, 'fails once'], [2, 'fails twice'], [5, 'fails 5 times'], [ALWAYS, 'always fails']];
+let publishHost = null, publishEvent = EVENTS[0];
+// Publishing on a timer: the settings are the user's and stay put when stepping back; only the next due time is simulation state.
+// Timers you add under Simulate, and the chance in percent that a run of each handler fails for the events they cause.
+// Both are settings of the page, not of the simulated world: they survive Reset and stepping back.
+const auto = { seq: 0, timers: [], rates: Object.fromEntries(Object.keys(SUBS).map(name => [name, 0])) };
+const MAX_STEPS = 600;
+const cache = {};
+let stepSeq = 0, shownSeq = 0, showTicks = false;
+const LOG_EVERY = 1000;
+let lastLogAt = 0, logStale = false, logHover = false;
+// What a recent step touched stays lit for a few real seconds, so several rows and hosts can be lit at once.
+const LIT_MS = 2000, lit = new Map();
+let lastDb = '';
+const isShown = item => showTicks || item.kind !== 'tick';
+
+// ---------- formatting ----------
+
+const pad = value => String(value).padStart(2, '0');
+
+function fmtClock(ms) {
+  const time = new Date(ms);
+  return pad(time.getHours()) + ':' + pad(time.getMinutes()) + ':' + pad(time.getSeconds());
+}
+
+function fmtDur(ms) {
+  const total = Math.max(0, Math.ceil(ms / SEC));
+  return total < 60 ? total + 's' : Math.floor(total / 60) + ':' + pad(total % 60);
+}
+
+const fmtBackoff = ms => (ms / MIN) + ' min';
+const tag = delivery => `#${delivery.evt} ${delivery.name}`;
+const chip = delivery => `<span class="chip e-${delivery.name}">${tag(delivery)}</span>`;
+const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
+
+// ---------- simulation ----------
+
+function init() {
+  state = { now: Date.now(), seq: 0, evtSeq: 0, hostSeq: 0, taskSeq: 0, db: { queue: [], dead: [], nodes: [] }, hosts: [], tasks: [], autoNext: {},
+    stats: { collisions: 0, twice: 0, runs: 0 }, completed: {} };
+  log = [];
+  cursor = null;
+  playing = true;
+  notice = '';
+  const first = startHost(), second = startHost();
+  record('host', 'Two nodes running',
+    `${label(first)} and ${label(second)} each wrote a row to the Nodes table when they started and now keep it fresh with a heartbeat. ` +
+    `Both run the same ${Object.keys(SUBS).length} subscriptions. Some handlers publish follow-up events when they succeed: an AddAuditLog for ${AUDIT}, and for reserve-order and cancel-order also a StockChanged.` + ' Publish an event to see it move.', [first.id, second.id]);
+}
+
+function record(kind, title, text, touch) {
+  text = text.replaceAll('{NT}', span(nodeTimeout()));
+  log.push({ n: stepSeq++, t: state.now, kind, title, text, touch: touch || [], snap: structuredClone(state) });
+  if (isShown(log[log.length - 1])) {
+    shownSeq++;
+    // A row lights up whenever a step touches it; a host only when the step changed a table (heartbeats aside).
+    const db = JSON.stringify([state.db.queue, state.db.dead, state.db.nodes.map(node => node.id)]);
+    const wrote = kind !== 'tick' && db !== lastDb;
+    lastDb = db;
+    for (const id of touch || []) {
+      if (wrote || !state.hosts.some(host => host.id === id)) { lit.set(id, performance.now() + LIT_MS); }
+    }
+  }
+  if (log.length > MAX_STEPS) {
+    // Idle timer runs go first, so they never push the steps that matter out of the list.
+    const idle = log.findIndex(item => item.kind === 'tick');
+    log.splice(idle >= 0 && idle < log.length - 1 ? idle : 0, 1);
+  }
+  dirty = true;
+}
+
+// A node id is the machine name plus a version 7 GUID; a process that starts again gets a new one.
+// The page shows the machine name with the last six characters and the full id on hover.
+const hex = length => Array.from({ length }, () => Math.floor(Math.random() * 16).toString(16)).join('');
+const newNodeId = name => name + '_' + Math.floor(state.now).toString(16).padStart(12, '0') + '7' + hex(19);
+const short = node => node.slice(0, node.indexOf('_') + 1) + node.slice(-6);
+const label = host => short(host.node);
+
+// Same as Jitter.Jittered in the package: a random duration between 80% and 120%.
+const jittered = duration => Math.round(duration * (0.8 + Math.random() * 0.4));
+
+const newTimer = timer => {
+  const period = timer.jitter ? jittered(config[timer.key] * SEC) : config[timer.key] * SEC;
+  return { key: timer.key, period, next: state.now + period };
+};
+const newTimers = () => TIMERS.map(newTimer);
+
+// ---------- the package's own subscriptions ----------
+// A timer only publishes an event. The handler does the work when it finishes, like any other not-durable handler with one worker.
+
+const newInternal = () => Object.fromEntries(INTERNAL.map(item => [item.sub, { waiting: [], running: [] }]));
+
+function enqueueInternal(host, name, payload) {
+  host.internal[name].waiting.push({ id: 'i' + state.taskSeq++, ...payload });
+  pumpInternal(host);
+}
+
+function pumpInternal(host) {
+  for (const [name, queue] of Object.entries(host.internal)) {
+    if (queue.running.length || !queue.waiting.length) { continue; }
+    const item = queue.waiting.shift();
+    item.startedAt = state.now;
+    item.endsAt = state.now + (name === 'claim' ? config.claim : config.check) * SEC;
+    queue.running.push(item);
+    addTask(item.endsAt, 'idone', host.id, { sub: name, id: item.id });
+  }
+  dirty = true;
+}
+
+function startHost() {
+  const id = HOST_NAMES[state.hostSeq % HOST_NAMES.length] + (state.hostSeq >= HOST_NAMES.length ? '-' + state.hostSeq : '');
+  state.hostSeq++;
+  const host = {
+    id,
+    node: newNodeId(id),
+    status: 'running',
+    db: true,
+    accepts: true,
+    timers: newTimers(),
+    internal: newInternal(),
+    subs: Object.fromEntries(Object.keys(SUBS).map(name => [name, { waiting: [], running: [] }])),
+  };
+  state.hosts.push(host);
+  beat(host);
+  return host;
+}
+
+const hostOf = id => state.hosts.find(host => host.id === id);
+const runningHosts = view => view.hosts.filter(host => host.status === 'running');
+// Hosts that get incoming requests: only there can you or a timer publish. A host taken out of rotation still finishes its own work.
+const acceptingHosts = view => runningHosts(view).filter(host => host.accepts);
+const rowOf = id => state.db.queue.find(row => row.id === id);
+const isUnchanged = (row, host, delivery) => !!row && row.lockedBy === host.node && row.attempts === delivery.attempts;
+const holds = (host, id) => Object.values(host.subs).some(queue => queue.waiting.concat(queue.running).some(item => item.id === id));
+
+function addTask(at, type, host, extra) {
+  state.tasks.push({ at, n: state.taskSeq++, type, host, ...extra });
+}
+
+function beat(host) {
+  const node = state.db.nodes.find(row => row.id === host.node);
+  if (node) { node.lastSeen = state.now; } else { state.db.nodes.push({ id: host.node, lastSeen: state.now }); }
+  dirty = true;
+}
+
+function enqueue(host, delivery) {
+  if (holds(host, delivery.id)) { return false; }
+  host.subs[delivery.sub].waiting.push(delivery);
+  addTask(state.now + PICKUP, 'pump', host.id);
+  return true;
+}
+
+// An event published by a timer is marked timed: every handler run rolls against that handler's failure rate as it stands at that moment.
+const willFail = item => (!item.timed ? item.fails > 0 : Math.random() * 100 < auto.rates[item.sub]);
+
+// The last step of some handlers is to publish follow-up events through SaveChanges, like any other publish: a durable
+// delivery is stored already reserved by this host, and every delivery goes straight into this host's queues.
+// All of those handlers use the database, so one that got this far has a connection.
+function publishFollowUps(host, source, item) {
+  const published = [], ids = [];
+
+  for (const name of SUBS[source].publishes || []) {
+    const evt = ++state.evtSeq, timed = item.timed;
+    published.push(`${name} #${evt}`);
+
+    for (const [sub, definition] of Object.entries(SUBS)) {
+      if (definition.event !== name) { continue; }
+      const id = 'd' + (++state.seq), fails = timed ? 0 : (plan[sub] || 0);
+      if (definition.durable) {
+        state.db.queue.push({ id, evt, name, sub, attempts: 1, lockedBy: host.node, notBefore: null, updatedAt: state.now, fails, timed });
+      }
+      enqueue(host, { id, evt, name, sub, attempts: 1, durable: definition.durable, fails, timed });
+      ids.push(id);
+    }
+  }
+
+  item.also = ids;
+  return published.length ? ` As its last step the handler published ${published.join(' and ')} in one SaveChanges, queued on this node.` : '';
+}
+
+function publish(name, hostId, timed) {
+  const host = hostOf(hostId);
+  if (!host || host.status !== 'running') { return; }
+
+  if (!host.accepts && !timed) { return; }
+
+  // Without a database only an event with no durable subscription can still be published, through EventPublisher:
+  // it has nothing to store, so it never touches the database.
+  const inMemoryOnly = !host.db;
+  if (inMemoryOnly && Object.values(SUBS).some(definition => definition.event === name && definition.durable)) {
+    record('db', `${name} not published on ${label(host)}`,
+      `${label(host)} cannot reach the database. Published on an entity, SaveChanges throws and your data and the EventQueue rows are saved together, ` +
+      'so neither exists. Published with EventPublisher, storing the durable deliveries throws first. Either way nothing is handed over, ' +
+      'not even to the not-durable subscriptions.', [host.id]);
+    return;
+  }
+
+  const evt = ++state.evtSeq, touch = [host.id], durable = [], notDurable = [];
+
+  for (const [sub, definition] of Object.entries(SUBS)) {
+    if (definition.event !== name) { continue; }
+    const id = 'd' + (++state.seq), fails = timed ? 0 : (plan[sub] || 0);
+
+    if (definition.durable) {
+      state.db.queue.push({ id, evt, name, sub, attempts: 1, lockedBy: host.node, notBefore: null, updatedAt: state.now, fails, timed });
+      durable.push(sub);
+    } else {
+      notDurable.push(sub);
+    }
+
+    enqueue(host, { id, evt, name, sub, attempts: 1, durable: definition.durable, fails, timed });
+    touch.push(id);
+  }
+
+  let text = inMemoryOnly
+    ? `${label(host)} cannot reach the database, so publishing on an entity would fail in SaveChanges. Published with EventPublisher it still works`
+    : `SaveChanges on ${label(host)} stored your data`;
+  if (inMemoryOnly) {
+    text += ': this event has no durable subscription, so there is nothing to store and the database is never touched.';
+  } else if (durable.length) {
+    text += ` and one EventQueue row for ${durable.join(', ')} in the same save, so either both exist or neither. ` +
+      `The row is already reserved by ${label(host)} as attempt 1 and goes straight into that host's queue.`;
+  } else {
+    text += '. This event has no durable subscription, so no EventQueue row is written.';
+  }
+  if (notDurable.length) {
+    text += ` ${notDurable.join(', ')} is not durable: its delivery exists only in the memory of ${label(host)}, there is no row.`;
+  }
+  record('publish', `${name} #${evt} on ${label(host)}`, text, touch);
+}
+
+function pump(host) {
+  for (const [sub, queue] of Object.entries(host.subs)) {
+    while (queue.running.length < (SUBS[sub].workers || config.concurrency) && queue.waiting.length) {
+      start(host, sub, queue.waiting.shift());
+    }
+  }
+}
+
+function deadLetter(row, error) {
+  state.db.queue = state.db.queue.filter(other => other !== row);
+  state.db.dead.push({ id: row.id, evt: row.evt, name: row.name, sub: row.sub, attempts: row.attempts, error, failedAt: state.now, fails: row.fails });
+}
+
+function start(host, sub, delivery) {
+  const definition = SUBS[sub];
+
+  if (definition.durable && delivery.attempts > definition.maxAttempts) {
+    const item = { ...delivery, startedAt: state.now, endsAt: state.now, outcome: 'past' };
+    host.subs[sub].running.push(item);
+    store(host, sub, item);
+    return;
+  }
+
+  host.subs[sub].running.push({ ...delivery, startedAt: state.now, endsAt: state.now + definition.handle });
+  addTask(state.now + definition.handle, 'done', host.id, { sub, id: delivery.id });
+  record('run', `${sub} #${delivery.evt} try ${delivery.attempts}`,
+    `A worker of ${label(host)} took ${tag(delivery)} from the queue and calls the handler in its own DI scope. ` +
+    (definition.durable
+      ? `The handler sees Attempt = ${delivery.attempts} in its SubscriptionContext. The EventQueue row stays until the handler returns.`
+      : 'Nothing is stored: if this node stops now, the delivery is gone.'),
+    [delivery.id, host.id]);
+}
+
+// The handler returned or threw. A not-durable delivery ends here; a durable one still has to write its result.
+function done(host, sub, id) {
+  const queue = host.subs[sub], item = queue.running.find(candidate => candidate.id === id);
+  if (!item) { return; }
+  state.stats.runs++;
+
+  const definition = SUBS[sub], touch = [id, host.id];
+  const noDatabase = definition.db && !host.db;
+
+  if (!definition.durable) {
+    queue.running = queue.running.filter(other => other !== item);
+
+    if (noDatabase) {
+      record('db', `${sub} #${item.evt} dropped`,
+        `The handler uses the database, which ${label(host)} cannot reach, so it threw. A not-durable delivery is dropped with a warning. At most once.`, touch);
+    } else if (willFail(item)) {
+      record('fail', `${sub} #${item.evt} dropped`,
+        'The handler threw. A not-durable subscription has no row to retry from, so the delivery is dropped and a warning is logged. At most once.', touch);
+    } else {
+      record('ok', `${sub} #${item.evt}`, 'The handler returned. Nothing was stored for this delivery, so nothing has to be cleaned up.', touch);
+    }
+
+    addTask(state.now, 'pump', host.id);
+    return;
+  }
+
+  const row = rowOf(id), failing = noDatabase || (!!row && willFail(row));
+  if (!noDatabase && failing && !row.timed && row.fails < ALWAYS) { row.fails--; }
+
+  if (!failing) {
+    // The handler returned. If that happened before for this delivery, its work was done twice.
+    const key = item.evt + ':' + sub;
+    state.completed[key] = (state.completed[key] || 0) + 1;
+    if (state.completed[key] === 2) { state.stats.twice++; }
+  }
+
+  item.audit = failing ? '' : publishFollowUps(host, sub, item);
+  item.outcome = !failing ? 'ok' : (item.attempts >= definition.maxAttempts ? 'dead' : 'retry');
+  item.noDatabase = noDatabase;
+  store(host, sub, item);
+}
+
+// Writes the result of a durable delivery. Without a database the worker keeps retrying and is blocked until it succeeds.
+function store(host, sub, item) {
+  const queue = host.subs[sub], definition = SUBS[sub], touch = [item.id, host.id];
+
+  if (!host.db) {
+    item.waitingForDb = (item.waitingForDb || 0) + 1;
+    const wait = jittered(DB_BACKOFF[Math.min(item.waitingForDb, DB_BACKOFF.length) - 1]);
+    addTask(state.now + wait, 'store', host.id, { sub, id: item.id });
+
+    if (item.waitingForDb === 1) {
+      const what = item.outcome === 'ok' ? 'The handler returned'
+        : (item.noDatabase ? 'The handler threw because it could not reach the database' : 'The handler threw');
+      record('db', `${sub} #${item.evt} result not stored`,
+        `${what}, but ${label(host)} cannot write that to EventQueue. The worker retries the write after 1, 2, 5, 10, 30 and 60 s, then 5 and 10 min (each ±20%), ` +
+        'and handles nothing else until it succeeds. The row still says attempt ' + item.attempts + ` and LockedBy ${label(host)}.`, touch);
+    }
+    dirty = true;
+    return;
+  }
+
+  queue.running = queue.running.filter(other => other !== item);
+  const row = rowOf(item.id), unchanged = isUnchanged(row, host, item);
+
+  if (!unchanged) {
+    record('ok', `${sub} #${item.evt} result ignored`,
+      `The write only applies when the row is still reserved by ${label(host)} with attempt ${item.attempts}. It no longer is: another node took the ` +
+      'delivery over, so the write matched no row and changed nothing. If the handler did run here, it has now run on two nodes: at least once.', touch);
+  } else if (item.outcome === 'past') {
+    deadLetter(row, `Attempt ${item.attempts} is past the limit of ${definition.maxAttempts}.`);
+    record('dead', `${sub} #${item.evt} past its limit`,
+      `${sub} allows ${definition.maxAttempts} attempts and this would be attempt ${item.attempts}, so the handler is not called. ` +
+      'A takeover costs an attempt even though the handler may never have finished. The row moved from EventQueue to DeadLetters.', touch);
+  } else if (item.outcome === 'ok') {
+    state.db.queue = state.db.queue.filter(other => other !== row);
+    record('ok', `${sub} #${item.evt} on try ${item.attempts}`,
+      'The handler returned without an exception, so the row is deleted from EventQueue. Had the node crashed between the handler ' +
+      'finishing and this delete, the event would be handled again: at least once, which is why handlers must be idempotent.' + (item.audit || ''), touch.concat(item.also || []));
+  } else if (item.outcome === 'dead') {
+    deadLetter(row, item.noDatabase ? 'InvalidOperationException: database unreachable' : 'InvalidOperationException: handler failed');
+    record('dead', `${sub} #${item.evt} after ${item.attempts} tries`,
+      `Attempt ${item.attempts} was the last of ${definition.maxAttempts}. The row moved from EventQueue to DeadLetters with the error. ` +
+      'It stays there until you call RetryDeadLetterAsync.', touch);
+  } else {
+    const delay = BACKOFF[Math.min(Math.max(item.attempts, 1), BACKOFF.length) - 1];
+    row.notBefore = state.now + delay;
+    row.updatedAt = state.now;
+    record('fail', `${sub} #${item.evt} retry in ${fmtBackoff(delay)}`,
+      `The handler threw on attempt ${item.attempts} of ${definition.maxAttempts}. The row stays reserved by ${label(host)} with NotBefore set ` +
+      `${fmtBackoff(delay)} ahead. Nothing is waiting in memory: the postponed check of ${label(host)} picks the row up once it is due.`, touch);
+  }
+
+  addTask(state.now, 'pump', host.id);
+}
+
+function toggleRequests(id) {
+  const host = hostOf(id);
+  if (!host || host.status !== 'running') { return; }
+  host.accepts = !host.accepts;
+
+  record('host', `${label(host)} ${host.accepts ? 'accepts requests again' : 'takes no new requests'}`, host.accepts
+    ? 'The load balancer sends it requests again, so you and the timers can publish on it.'
+    : 'Think of a load balancer taking it out of rotation. Nothing new is published on it by you or by a timer. It is still a full node: ' +
+      'its handlers finish, they still publish their follow-up events, its timers run and its checks still claim rows other nodes left behind.', [host.id]);
+}
+
+function toggleDatabase(id) {
+  const host = hostOf(id);
+  if (!host || host.status !== 'running') { return; }
+  host.db = !host.db;
+
+  if (!host.db) {
+    record('db', `${label(host)} lost its connection`,
+      'Only this node is affected. Its heartbeat and its checks now fail, each with a warning. Handlers that do not use the database keep running, ' +
+      'but no result can be stored. Once its heartbeat in Nodes is older than {NT}, the dead host check of another node declares this node dead ' +
+      'and releases its rows, and an unclaimed check takes them over.', [host.id]);
+  } else {
+    record('db', `${label(host)} reconnected`,
+      'Its next heartbeat writes its Nodes row again if that was removed. Writes that were waiting go through at their next retry; ' +
+      'for a delivery another node took over in the meantime the write matches no row and changes nothing.', [host.id]);
+  }
+}
+
+// What a check does with the rows it read: one ClaimableEventFound per row, each remembering what the check saw.
+function publishFound(host, rows) {
+  const found = rows.slice(0, BATCH);
+  for (const row of found) {
+    enqueueInternal(host, 'claim', { row: row.id, evt: row.evt, name: row.name, target: row.sub, attempts: row.attempts, lockedBy: row.lockedBy });
+  }
+  return found;
+}
+
+const listing = rows => rows.map(row => `${tag(row)} (${row.sub}, attempt ${row.attempts})`).join(', ');
+
+function fire(host, key) {
+  enqueueInternal(host, INTERNAL.find(item => item.timer === key).sub, {});
+  if (key === 'stale') { enqueueInternal(host, 'unknown-node-release', {}); }
+}
+
+function doneInternal(host, name, id) {
+  const queue = host.internal[name], item = queue.running.find(candidate => candidate.id === id);
+  if (!item) { return; }
+  queue.running = [];
+
+  const where = `plugboard.${name} on ${label(host)}`, now = state.now, rows = state.db.queue;
+  const idle = text => record('tick', `${name} on ${label(host)}`, `${where} handled ${INTERNAL.find(entry => entry.sub === name).on}: ${text}`, [host.id, host.node]);
+  const found = (title, text, list) => record('timer', title, `${where} ${text}: ${listing(list)}. It published ClaimableEventFound for each; ` +
+    'plugboard.claim reserves them one at a time.', list.map(row => row.id).concat(host.id));
+
+  if (!host.db) {
+    // Every internal handler starts with a query or an update: without a database it throws and the event is dropped.
+    record('tick', `${name} failed on ${label(host)}`,
+      `${where} could not reach the database, so its handler threw. The subscription is not durable: the event is dropped with a warning` +
+      (name === 'claim' ? ', and the row waits for the next check to find it again.' : ' and the next tick tries again.'), [host.id]);
+  } else if (name === 'heartbeat') {
+    beat(host);
+    idle('it set LastSeen of this node in Nodes to now.');
+  } else if (name === 'postponed-check') {
+    const list = publishFound(host, rows.filter(row => row.lockedBy === host.node && row.notBefore !== null && row.notBefore <= now)
+      .sort((a, b) => a.notBefore - b.notBefore));
+    if (list.length) { found(`Postponed on ${label(host)}: ${list.length} due`, 'found its own rows whose NotBefore has passed', list); }
+    else { idle('it looked for its own rows whose NotBefore has passed and found none.'); }
+  } else if (name === 'unclaimed-check') {
+    const list = publishFound(host, rows.filter(row => row.lockedBy === null && (row.notBefore === null || row.notBefore <= now)));
+    if (list.length) { found(`Unclaimed on ${label(host)}: found ${list.length}`, 'found rows that no node has reserved', list); }
+    else { idle('it looked for rows that no node has reserved and found none.'); }
+  } else if (name === 'stale-check') {
+    const list = publishFound(host, rows.filter(row => row.lockedBy === host.node && row.notBefore === null && row.updatedAt < now - config.staleTimeout * SEC));
+    if (list.length) { found(`Stale on ${label(host)}: found ${list.length}`, `found rows it reserved more than ${span(config.staleTimeout * SEC)} ago and never finished`, list); }
+    else { idle(`it found no row of its own untouched for more than ${span(config.staleTimeout * SEC)}.`); }
+  } else if (name === 'unknown-node-release') {
+    const orphans = rows.filter(row => row.lockedBy !== null && !state.db.nodes.some(node => node.id === row.lockedBy));
+    for (const row of orphans) { row.lockedBy = null; row.updatedAt = now; }
+    if (orphans.length) {
+      record('timer', `Stale on ${label(host)}: ${orphans.length} released`,
+        `${where} found rows reserved by a node that is not in Nodes and unreserved them, so an unclaimed check can take them.`,
+        orphans.map(row => row.id).concat(host.id));
+    } else { idle('it found no row reserved by a node that is missing from Nodes.'); }
+  } else if (name === 'dead-host-check') {
+    const dead = state.db.nodes.filter(node => node.lastSeen < now - nodeTimeout());
+    for (const node of dead) { enqueueInternal(host, 'dead-host-release', { node: node.id }); }
+    if (dead.length) {
+      record('timer', `${dead.map(node => short(node.id)).join(', ')} found dead`,
+        `${where} found ${plural(dead.length, 'node')} without a heartbeat for more than {NT} and published DeadHostFound for each. ` +
+        'plugboard.dead-host-release does the releasing.', dead.map(node => node.id).concat(host.id));
+    } else { idle('it looked for nodes whose LastSeen is older than {NT} and found none.'); }
+  } else if (name === 'dead-host-release') {
+    const node = state.db.nodes.find(candidate => candidate.id === item.node), released = rows.filter(row => row.lockedBy === item.node);
+    for (const row of released) { row.lockedBy = null; row.updatedAt = now; }
+    state.db.nodes = state.db.nodes.filter(other => other !== node);
+    const owner = state.hosts.find(other => other.node === item.node);
+    if (node || released.length) {
+      record('timer', `${short(item.node)} declared dead`,
+        `${where} released ${plural(released.length, 'row')} that ${short(item.node)} had reserved (LockedBy is NULL again) and removed it from Nodes. ` +
+        'The next unclaimed check of any node finds the rows.', released.map(row => row.id).concat(host.id, item.node, owner ? owner.id : []));
+    } else { idle(`another node had already released ${short(item.node)}, so there was nothing left to do.`); }
+  } else if (name === 'claim') {
+    const row = rowOf(item.row), what = `#${item.evt} ${item.name} for ${item.target}`;
+    if (holds(host, item.row)) {
+      idle(`${what} is already in the memory of this node, so it is not taken again.`);
+    } else if (row && row.lockedBy === item.lockedBy && row.attempts === item.attempts) {
+      row.lockedBy = host.node;
+      row.notBefore = null;
+      row.attempts++;
+      row.updatedAt = now;
+      enqueue(host, { id: row.id, evt: row.evt, name: row.name, sub: row.sub, attempts: row.attempts, durable: true, fails: 0 });
+      record('timer', `claim #${item.evt} ${item.target} on ${label(host)}`,
+        `${where} reserved ${what}: LockedBy is ${label(host)}, NotBefore is cleared and Attempts is now ${row.attempts}. The update only matches while ` +
+        'LockedBy and Attempts are still what the check read. The delivery is back in the queue of its subscription.', [row.id, host.id]);
+    } else {
+      state.stats.collisions++;
+      record('clash', `claim #${item.evt} ${item.target} lost on ${label(host)}`,
+        `${where} tried to reserve ${what}, but the row changed after the check read it` + (row
+          ? ` (LockedBy is now ${row.lockedBy ? short(row.lockedBy) : 'NULL'}, Attempts ${row.attempts}; the check saw ${item.lockedBy ? short(item.lockedBy) : 'NULL'} and ${item.attempts})`
+          : ' (it is gone)') +
+        '. The conditional update matched 0 rows, so nothing is enqueued here: when two nodes try, one wins.', [item.row, host.id]);
+    }
+  }
+
+  pumpInternal(host);
+}
+
+function stopHost(id, crashed) {
+  const host = hostOf(id);
+  if (!host || host.status !== 'running') { return; }
+
+  const memory = Object.values(host.subs).flatMap(queue => queue.waiting.concat(queue.running));
+  const lost = memory.filter(delivery => !delivery.durable).length;
+  const reserved = state.db.queue.filter(row => row.lockedBy === host.node);
+
+  host.status = crashed ? 'crashed' : 'stopped';
+  for (const queue of Object.values(host.subs)) { queue.waiting = []; queue.running = []; }
+  host.internal = newInternal();
+  state.tasks = state.tasks.filter(task => task.host !== host.id);
+
+  const lostText = lost ? ` ${lost === 1 ? '1 not-durable delivery' : lost + ' not-durable deliveries'} in its memory ${lost === 1 ? 'is' : 'are'} lost for good.` : '';
+
+  if (crashed) {
+    record('host', `${label(host)} crashed`,
+      `Its memory is gone and it wrote nothing on the way out.${lostText} ${plural(reserved.length, 'EventQueue row')} still ` +
+      `${reserved.length === 1 ? 'says' : 'say'} LockedBy ${label(host)}, so no other node touches ${reserved.length === 1 ? 'it' : 'them'} ` +
+      'until a dead host check sees that the heartbeat in Nodes is older than {NT}.', reserved.map(row => row.id).concat(host.id));
+  } else if (!host.db) {
+    record('host', `${label(host)} shut down, no connection`,
+      `A graceful stop tries to release the rows of the node and remove it from Nodes, but that needs the database. It logs a warning and stops. ` +
+      `${plural(reserved.length, 'row')} stay reserved until a dead host check finds its heartbeat older than {NT}.${lostText}`,
+      reserved.map(row => row.id).concat(host.id));
+  } else {
+    for (const row of reserved) { row.lockedBy = null; row.updatedAt = state.now; }
+    state.db.nodes = state.db.nodes.filter(node => node.id !== host.node);
+    record('host', `${label(host)} shut down`,
+      `A graceful stop cancels the running handlers, then releases the rows of the node (${reserved.length} here, LockedBy is NULL again) ` +
+      `and removes it from Nodes. Another node takes the rows at its next unclaimed check, without waiting for a timeout.${lostText}`,
+      reserved.map(row => row.id).concat(host.id));
+  }
+}
+
+function recoverHost(id) {
+  const host = hostOf(id);
+  if (!host || host.status === 'running') { return; }
+
+  const crashed = host.status === 'crashed', old = host.node;
+  const stuck = state.db.queue.filter(row => row.lockedBy === old).length;
+  host.status = 'running';
+  host.db = true;
+  host.accepts = true;
+  host.node = newNodeId(host.id);
+  host.timers = newTimers();
+  host.internal = newInternal();
+  beat(host);
+
+  record('host', `${label(host)} recovered`,
+    `The process started again and got a new node id, ${label(host)}, with empty queues. ` + (crashed
+      ? `It does not know it was ${short(old)}. ` + (stuck
+        ? `${plural(stuck, 'row')} still reserved under the old id ${stuck === 1 ? 'waits' : 'wait'} until a dead host check ` +
+          '(its own or that of another node) finds the old heartbeat older than {NT}, and an unclaimed check then takes them.'
+        : 'No rows are reserved under the old id; its Nodes row is removed by the next dead host check that finds it older than {NT}.')
+      : 'Its rows were already released when it shut down, so nothing is waiting for it.'), [host.id]);
+}
+
+// What the handler does after a retry: the choice made on the row, else what the delivery was doing before.
+// What a retried dead letter does: 'rate' rolls every run against the failure rate of its handler, a number is a fixed outcome.
+const RETRY_OPTIONS = [['rate', 'use failure rate']].concat(FAIL_OPTIONS);
+const retryFails = letter => (letter.id in deadPlan ? deadPlan[letter.id] : 'rate');
+
+function retryDeadLetter(id) {
+  const letter = state.db.dead.find(row => row.id === id);
+  if (!letter) { return; }
+  state.db.dead = state.db.dead.filter(row => row !== letter);
+  const choice = retryFails(letter), byRate = choice === 'rate';
+  state.db.queue.push({ id: letter.id, evt: letter.evt, name: letter.name, sub: letter.sub, attempts: 0, lockedBy: null, notBefore: null, updatedAt: state.now,
+    fails: byRate ? 0 : choice, timed: byRate });
+  delete deadPlan[letter.id];
+  record('publish', `Dead letter #${letter.evt} retried`,
+    'The row moved back from DeadLetters to EventQueue with Attempts 0 and no owner. The next unclaimed check of any node picks it up. ' +
+    (byRate ? `Every run rolls against the failure rate of ${letter.sub}, now ${auto.rates[letter.sub]}%.`
+      : `In this simulation the handler now does exactly what you picked: ${FAIL_OPTIONS.find(([value]) => value === choice)[1]}.`), [letter.id]);
+}
+
+function nextDue() {
+  let at = null;
+  for (const task of state.tasks) { if (at === null || task.at < at) { at = task.at; } }
+  for (const host of state.hosts) {
+    if (host.status !== 'running') { continue; }
+    for (const timer of host.timers) { if (at === null || timer.next < at) { at = timer.next; } }
+  }
+  for (const timer of auto.timers) {
+    if (!timer.on) { delete state.autoNext[timer.id]; continue; }
+    if (state.autoNext[timer.id] === undefined) { state.autoNext[timer.id] = state.now + timer.every * SEC; }
+    if (at === null || state.autoNext[timer.id] < at) { at = state.autoNext[timer.id]; }
+  }
+  return at;
+}
+
+// A timer aimed at one host skips its turn while that host is down.
+const timerHosts = (timer, V) => {
+  const hosts = acceptingHosts(V);
+  if (timer.target === 'all') { return hosts; }
+  if (timer.target === 'random') { return hosts.length ? [hosts[Math.floor(Math.random() * hosts.length)]] : []; }
+  return hosts.filter(host => host.id === timer.target);
+};
+
+function autoPublish(timer) {
+  for (const host of timerHosts(timer, state)) { publish(timer.event, host.id, true); }
+}
+
+function runOne(at) {
+  const task = state.tasks.filter(candidate => candidate.at <= at).sort((a, b) => (a.at - b.at) || (a.n - b.n))[0];
+
+  if (task) {
+    state.tasks = state.tasks.filter(other => other !== task);
+    const host = hostOf(task.host);
+    if (host && host.status === 'running') {
+      if (task.type === 'idone') { doneInternal(host, task.sub, task.id); }
+      if (task.type === 'pump') { pump(host); }
+      if (task.type === 'done') { done(host, task.sub, task.id); }
+      if (task.type === 'store') {
+        const item = host.subs[task.sub].running.find(candidate => candidate.id === task.id);
+        if (item) { store(host, task.sub, item); }
+      }
+    }
+    return;
+  }
+
+  for (const timer of auto.timers) {
+    if (timer.on && state.autoNext[timer.id] <= at) {
+      state.autoNext[timer.id] += timer.every * SEC;
+      autoPublish(timer);
+      return;
+    }
+  }
+
+  for (const host of state.hosts) {
+    if (host.status !== 'running') { continue; }
+    for (const timer of host.timers) {
+      if (timer.next <= at) {
+        timer.next += timer.period;
+        fire(host, timer.key);
+        return;
+      }
+    }
+  }
+}
+
+function advance(target) {
+  for (let guard = 0; guard < 100000; guard++) {
+    const at = nextDue();
+    if (at === null || at > target) { break; }
+    state.now = Math.max(state.now, at);
+    runOne(state.now);
+  }
+  state.now = Math.max(state.now, target);
+}
+
+function runUntilNextStep() {
+  const before = structuredClone(state), count = shownSeq, any = stepSeq, limit = state.now + 3 * 60 * MIN;
+
+  while (shownSeq === count) {
+    const at = nextDue();
+    if (at === null || at > limit) { break; }
+    state.now = Math.max(state.now, at);
+    runOne(state.now);
+  }
+
+  if (shownSeq === count) {
+    state = before;
+    log = log.filter(item => item.n < any);
+    notice = 'Nothing is waiting to happen. Publish an event or stop a node.';
+  }
+}
+
+// ---------- timeline ----------
+
+const view = () => (cursor === null ? state : log[cursor].snap);
+function lastShown() {
+  let index = log.length - 1;
+  while (index > 0 && !isShown(log[index])) { index--; }
+  return index;
+}
+
+function goLive() {
+  if (cursor === null) { return; }
+  if (cursor < log.length - 1) {
+    state = structuredClone(log[cursor].snap);
+    log.length = cursor + 1;
+  }
+  cursor = null;
+}
+
+// A changed interval restarts that timer on every running host; the package reads its options once, at startup.
+function setOption(key, value) {
+  if (config[key] === value) { return; }
+  config[key] = value;
+  const timer = TIMERS.find(candidate => candidate.key === key);
+  if (timer) {
+    for (const host of runningHosts(state)) { host.timers = host.timers.map(old => (old.key === key ? newTimer(timer) : old)); }
+  }
+  if (key === 'concurrency') { for (const host of runningHosts(state)) { addTask(state.now, 'pump', host.id); } }
+}
+
+function fold(id, folded) {
+  el(id).classList.toggle('folded', folded);
+}
+
+function showView(view) {
+  el('viewDb').hidden = view !== 'db';
+  el('viewLog').hidden = view !== 'log';
+  for (const button of document.querySelectorAll('[data-view]')) { button.classList.toggle('on', button.dataset.view === view); }
+  lastLogAt = 0;
+}
+
+function act(action, data) {
+  notice = '';
+  lastLogAt = 0;
+
+  if (action === 'play') {
+    if (playing) { playing = false; } else { goLive(); playing = true; }
+  } else if (action === 'back') {
+    let index = (cursor === null ? lastShown() : cursor) - 1;
+    while (index > 0 && !isShown(log[index])) { index--; }
+    if (index >= 0) { cursor = index; playing = false; }
+  } else if (action === 'next') {
+    let index = cursor === null ? log.length : cursor + 1;
+    while (index < log.length && !isShown(log[index])) { index++; }
+    if (index < log.length) { cursor = index; } else { goLive(); runUntilNextStep(); }
+  } else if (action === 'goto') {
+    cursor = +data.index;
+    playing = false;
+  } else if (action === 'collapse') {
+    el('hosts').classList.toggle('hide-' + data.section);
+  } else if (action === 'config') {
+    el('config').showModal();
+  } else if (action === 'defaults') {
+    goLive();
+    for (const option of OPTIONS) { setOption(option.key, option.value); }
+    for (const [name, definition] of Object.entries(SUB_DEFAULTS)) { delete SUBS[name].workers; Object.assign(SUBS[name], definition); }
+    configRev++;
+    buildConfig();
+  } else if (action === 'view') {
+    showView(data.view);
+  } else if (action === 'fold') {
+    fold(data.target, !el(data.target).classList.contains('folded'));
+  } else if (action === 'addtimer') {
+    auto.timers.push({ id: 't' + (++auto.seq), event: EVENTS[0], every: 15, target: 'random', on: true });
+    buildTimers();
+  } else if (action === 'removetimer') {
+    auto.timers = auto.timers.filter(timer => timer.id !== data.id);
+    delete state.autoNext[data.id];
+    buildTimers();
+  } else if (action === 'speed') {
+    speed = +data.speed;
+  } else if (action === 'reset') {
+    lit.clear();
+    lastDb = '';
+    init();
+    clearDom();
+  } else {
+    goLive();
+    if (action === 'publish') { publish(data.event || publishEvent, publishHost); }
+    if (action === 'publishall') { for (const host of acceptingHosts(state)) { publish(publishEvent, host.id); } }
+    if (action === 'database') { toggleDatabase(data.host); }
+    if (action === 'requests') { toggleRequests(data.host); }
+    if (action === 'crash') { stopHost(data.host, true); }
+    if (action === 'shutdown') { stopHost(data.host, false); }
+    if (action === 'recover') { recoverHost(data.host); }
+    if (action === 'retry') { retryDeadLetter(data.id); }
+    if (action === 'addhost' && state.hosts.length < MAX_HOSTS) {
+      const host = startHost();
+      record('host', `${label(host)} started`,
+        `${label(host)} wrote its row to Nodes and started its timers. It only receives events that are published on it, plus the rows its checks find in EventQueue.`, [host.id]);
+    }
+    if (action === 'remove') { state.hosts = state.hosts.filter(host => host.id !== data.host || host.status === 'running'); }
+  }
+
+  dirty = true;
+}
+
+// ---------- rendering ----------
+
+const el = id => document.getElementById(id);
+
+function setHtml(id, html) {
+  if (cache[id] !== html) {
+    cache[id] = html;
+    el(id).innerHTML = html;
+  }
+}
+
+// Keeps the children of a container in step with a keyed list, so only what changed is touched:
+// new items animate in, removed items animate out, everything else stays where it is.
+function sync(container, items, tag) {
+  const existing = new Map();
+  for (const child of container.children) {
+    if (!child.classList.contains('leave')) { existing.set(child.dataset.key, child); }
+  }
+
+  const wanted = new Set(items.map(item => item.key));
+  for (const [key, child] of existing) {
+    if (!wanted.has(key)) {
+      child.classList.remove('enter');
+      child.classList.add('leave');
+      setTimeout(() => child.remove(), 300);
+    }
+  }
+
+  const placed = new Map();
+  let previous = null;
+
+  for (const item of items) {
+    let child = existing.get(item.key);
+
+    if (!child) {
+      child = document.createElement(tag || 'div');
+      child.dataset.key = item.key;
+      child.classList.add('enter');
+      child.addEventListener('animationend', () => child.classList.remove('enter'), { once: true });
+    }
+
+    const entering = child.classList.contains('enter');
+    const cls = item.cls + (entering ? ' enter' : '');
+    if (child.className !== cls) { child.className = cls; }
+    if (item.html !== undefined && child.dataset.html !== item.html) { child.innerHTML = item.html; child.dataset.html = item.html; }
+    for (const [name, value] of Object.entries(item.data || {})) { child.dataset[name] = value; }
+    if (item.data && item.data.tip) { child.title = item.data.tip; }
+
+    const reference = previous ? previous.nextSibling : container.firstChild;
+    if (reference !== child) { container.insertBefore(child, reference); }
+    previous = child;
+    placed.set(item.key, child);
+  }
+
+  return placed;
+}
+
+const nullCell = '<span class="null">NULL</span>';
+
+function renderDb(V, touch) {
+  const cls = id => 'row' + (touch.has(id) ? ' touched' : '');
+  const nodeTouched = id => touch.has(id) || V.hosts.some(host => host.node === id && touch.has(host.id));
+
+  sync(el('rows-nodes'), V.db.nodes.map(row => ({ key: row.id, cls: 'row' + (nodeTouched(row.id) ? ' touched' : ''),
+    html: `<span title="${row.id}">${row.id}</span><span>${fmtClock(row.lastSeen)} <small data-since="${row.lastSeen}"></small></span>` })));
+
+  sync(el('rows-dead'), V.db.dead.map(row => ({ key: row.id, cls: cls(row.id),
+    html: `<span>${chip(row)}</span><span>${row.sub}</span><span>${row.attempts}</span><span class="wrap">${row.error}</span>` +
+      `<span class="retry"><select class="small" data-deadplan="${row.id}" title="How the handler behaves after the retry: by its failure rate, or a fixed outcome that is guaranteed">${RETRY_OPTIONS.map(([value, text]) =>
+        `<option value="${value}"${retryFails(row) === value ? ' selected' : ''}>${text}</option>`).join('')}</select>` +
+      `<button class="small" data-act="retry" data-id="${row.id}">Retry</button></span>` })));
+
+  // Soonest first: rows without NotBefore are due now, the rest follow in the order they become due.
+  const queued = [...V.db.queue].sort((a, b) => (a.notBefore || 0) - (b.notBefore || 0));
+  // Due is when a row could have been picked up: its NotBefore, or for a row nobody has reserved the moment it was released.
+  const dueOf = row => (row.notBefore !== null ? row.notBefore : (row.lockedBy === null ? row.updatedAt : ''));
+  sync(el('rows-queue'), queued.map(row => ({ key: row.id, cls: cls(row.id), data: { due: dueOf(row) },
+    html: `<span>${chip(row)}</span><span>${row.sub}</span><span>${row.attempts}</span>` +
+      `<span title="${row.lockedBy || ''}">${row.lockedBy === null ? nullCell : short(row.lockedBy)}</span>` +
+      `<span>${row.notBefore === null ? nullCell + (row.lockedBy === null ? ` <small data-until="${row.updatedAt}"></small>` : '')
+        : `${fmtClock(row.notBefore)} <small data-until="${row.notBefore}"></small>`}</span>` })));
+  el('count-nodes').textContent = V.db.nodes.length;
+  el('count-dead').textContent = V.db.dead.length;
+  el('count-queue').textContent = V.db.queue.length;
+}
+
+const ICON_DB = '<svg viewBox="0 0 16 16" aria-hidden="true"><ellipse cx="8" cy="3.6" rx="5.2" ry="2.1"/><path d="M2.8 3.6v8.8c0 1.2 2.3 2.1 5.2 2.1s5.2-.9 5.2-2.1V3.6M2.8 8c0 1.2 2.3 2.1 5.2 2.1s5.2-.9 5.2-2.1"/></svg>';
+const ICON_IN = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 8h8.5M7 4.8 10.2 8 7 11.2M11 2.5h3.5v11H11"/></svg>';
+
+function hostSkeleton(host) {
+  const running = host.status === 'running';
+
+  const lanes = Object.entries(SUBS).map(([sub, definition]) =>
+    `<div class="lane" title="${sub}: ${describe(definition, true)}"><div class="name">${sub}<em>${describe(definition, false)}</em></div>` +
+    `<div class="cell" data-cell="${sub}:waiting"></div><div class="cell" data-cell="${sub}:running"></div></div>`).join('');
+
+  const internal = INTERNAL.map(item => `<div class="lane" title="plugboard.${item.sub}: not durable, 1 worker, handles ${item.on}">` +
+    `<div class="name">${item.sub}<em>on ${item.on}</em></div>` +
+    `<div class="cell" data-icell="${item.sub}:waiting"></div><div class="cell" data-icell="${item.sub}:running"></div></div>`).join('');
+
+  const timers = TIMERS.map(timer => `<div class="timer"><span data-timer-label="${timer.key}">${timer.label}</span>` +
+    `<span class="track"><i data-timer="${timer.key}"></i></span><span class="left" data-timer-left="${timer.key}"></span></div>`).join('');
+
+  const head = '<div class="lanehead"><span>Subscription</span><span>Waiting</span><span title="Workers busy out of the workers this subscription has, then what they are running">Running</span></div>';
+  const section = (key, title, hint, content) => `<button class="cap" data-act="collapse" data-section="${key}" title="Collapse or expand this section on every host">` +
+    `<span class="caret"></span>${title}${hint ? ` <small>${hint}</small>` : ''}</button><div class="sec sec-${key}">${content}</div>`;
+
+  const body = section('queues', 'Queues in memory', '', head + lanes) +
+    section('internal', 'Internal queues', "the package's own: not durable, 1 worker", head + internal) +
+    section('timers', 'Timers', 'each publishes the event its internal queue handles', timers);
+
+  const remove = `<button class="small" data-act="remove" data-host="${host.id}">Remove</button>`;
+  const buttons = running
+    ? `<button class="small" data-act="crash" data-host="${host.id}">Crash</button><button class="small" data-act="shutdown" data-host="${host.id}">Shut down</button>` +
+      `<button class="small icon" data-act="database" data-host="${host.id}" data-role="database">${ICON_DB}</button>` +
+      `<button class="small icon" data-act="requests" data-host="${host.id}" data-role="requests">${ICON_IN}</button>`
+    : (host.status === 'crashed' ? `<button class="small" data-act="recover" data-host="${host.id}">Recover</button>` : '') + remove;
+
+  const gone = host.status === 'crashed'
+    ? 'Crashed: memory lost, no timers. Its rows stay reserved until a node declares this node dead.'
+    : 'Shut down: its rows were released and it removed itself from Nodes. A new process would be a new node: use Add node.';
+
+  // A host that is down keeps the same layout, hidden, so every tile has the same height.
+  return `<div class="host-head"><b title="Machine name">${host.id}</b><span class="spacer"></span>` +
+    `<span class="badge ${host.status}" data-role="badge">${host.status}</span></div>` +
+    `<div class="nodeid" title="Node id, as NodeId.Create makes it: the machine name, an underscore and a version 7 GUID without dashes. Texts elsewhere shorten it to ${label(host)}">${host.node}</div>` +
+    `<div class="host-actions">${buttons}</div>` +
+    (running ? body : `<div class="downwrap"><div class="ghost">${body}</div><p class="gone">${gone}</p></div>`);
+}
+
+// A waiting cell shows how many deliveries wait; the tooltip says which.
+function count(cell, tips) {
+  const text = tips.length ? String(tips.length) : '';
+  if (cell.textContent !== text) { cell.textContent = text; }
+  cell.title = tips.join('\n');
+  cell.classList.toggle('count', tips.length > 0);
+}
+
+function toggle(button, on, onText, offText) {
+  const text = on ? onText : offText;
+  if (button.title !== text) {
+    button.title = text;
+    button.setAttribute('aria-label', text);
+    button.setAttribute('aria-pressed', String(!on));
+    button.classList.toggle('off', !on);
+  }
+}
+
+const workers = (queue, total) => ({ key: 'workers', cls: 'wk' + (queue.running.length ? ' busy' : ''), html: `${queue.running.length}/${total}`,
+  data: { tip: `${queue.running.length} of ${total} ${total === 1 ? 'worker' : 'workers'} busy` } });
+
+function renderHosts(V, touch) {
+  const cards = sync(el('hosts'), V.hosts.map(host => ({ key: host.id,
+    cls: 'host' + (host.status === 'running' ? '' : ' down') + (touch.has(host.id) ? ' touched' : '') })));
+
+  for (const host of V.hosts) {
+    const card = cards.get(host.id);
+
+    if (card.dataset.status !== host.status + host.node + configRev) {
+      card.dataset.status = host.status + host.node + configRev;
+      card.innerHTML = hostSkeleton(host);
+    }
+    if (host.status !== 'running') { continue; }
+
+    const badge = card.querySelector('[data-role="badge"]');
+    badge.textContent = host.db ? 'running' : 'no db connection';
+    badge.className = 'badge ' + (host.db ? 'running' : 'nodb');
+    toggle(card.querySelector('[data-role="database"]'), host.db,
+      'Database connection: connected. Click to cut it for this node only', 'Database connection: cut. Click to restore it');
+    toggle(card.querySelector('[data-role="requests"]'), host.accepts,
+      'Incoming requests: accepted, so events can be published on this node. Click to stop them', 'Incoming requests: stopped, nothing new is published on this node. Click to accept them again');
+
+    for (const [sub, queue] of Object.entries(host.subs)) {
+      count(card.querySelector(`[data-cell="${sub}:waiting"]`), queue.waiting.map(item => `${tag(item)}, attempt ${item.attempts}`));
+      sync(card.querySelector(`[data-cell="${sub}:running"]`), [workers(queue, SUBS[sub].workers || config.concurrency)].concat(queue.running.map(item => ({ key: item.id + ':' + item.attempts,
+        cls: 'chip e-' + item.name + (item.waitingForDb ? ' stuck' : ''),
+        data: { tip: `${tag(item)}, attempt ${item.attempts}` + (item.waitingForDb ? ': waiting for the database to store the result' : '') },
+        html: `<span class="fill" data-b0="${item.startedAt}" data-b1="${item.endsAt}"></span><span class="txt">#${item.evt}</span>` }))), 'span');
+    }
+
+    for (const item of INTERNAL) {
+      const queue = host.internal[item.sub];
+      const chip = (entry, running) => {
+        const text = entry.row ? `#${entry.evt}` : (entry.node ? 'dead' : 'due');
+        const tip = entry.row ? `ClaimableEventFound: #${entry.evt} ${entry.name} for ${entry.target}` : (entry.node ? `DeadHostFound: ${short(entry.node)}` : item.on);
+        return { key: entry.id, cls: 'chip ' + (entry.row ? 'e-' + entry.name : 'int'), data: { tip },
+          html: running ? `<span class="fill" data-b0="${entry.startedAt}" data-b1="${entry.endsAt}"></span><span class="txt">${text}</span>` : text };
+      };
+      count(card.querySelector(`[data-icell="${item.sub}:waiting"]`), queue.waiting.map(entry => chip(entry, false).data.tip));
+      sync(card.querySelector(`[data-icell="${item.sub}:running"]`), [workers(queue, 1)].concat(queue.running.map(entry => chip(entry, true))), 'span');
+    }
+
+    for (const timer of host.timers) {
+      const bar = card.querySelector(`[data-timer="${timer.key}"]`);
+      bar.dataset.b0 = timer.next - timer.period;
+      bar.dataset.b1 = timer.next;
+      card.querySelector(`[data-timer-left="${timer.key}"]`).dataset.left = timer.next;
+      const definition = TIMERS.find(candidate => candidate.key === timer.key);
+      card.querySelector(`[data-timer-label="${timer.key}"]`).title = definition.jitter
+        ? `Every ${(timer.period / SEC).toFixed(1)} s on this node: ${config[timer.key]} s with ±20% jitter, picked once when the node starts`
+        : `Every ${timer.period / SEC} s, no jitter`;
+    }
+  }
+}
+
+function publishHostHtml(V) {
+  const hosts = acceptingHosts(V);
+  if (!hosts.some(host => host.id === publishHost)) { publishHost = hosts.length ? hosts[0].id : null; }
+  if (!hosts.length) { return '<label>no node accepts requests</label>'; }
+  return `<label for="pubHost">on</label><select class="small" id="pubHost" title="Only this node gets the event in memory">${hosts.map(host =>
+    `<option value="${host.id}"${host.id === publishHost ? ' selected' : ''}>${label(host)}</option>`).join('')}</select>`;
+}
+
+function publishSubsHtml() {
+  return Object.entries(SUBS).filter(([, definition]) => definition.event === publishEvent).map(([sub, definition]) => {
+    const options = definition.durable
+      ? FAIL_OPTIONS
+      : [[0, 'handler succeeds'], [1, 'handler fails']];
+    return `<label class="sub"><span>${sub}<em>${describe(definition, true)}</em></span>` +
+      `<select class="small" data-plan="${sub}">${options.map(([value, text]) =>
+        `<option value="${value}"${(plan[sub] || 0) === value ? ' selected' : ''}>${text}</option>`).join('')}</select></label>`;
+  }).join('');
+}
+
+function buildConfig() {
+  const row = option => `<label class="cfgrow">${option.sim ? `<span class="plain">${option.name}</span>` : `<code>${option.name}</code>`}` +
+    `<input type="number" min="${option.min || 1}" max="${option.max || 86400}" step="${option.step || 1}" value="${config[option.key]}" data-cfg="${option.key}">` +
+    `<span>${option.unit || 's'}</span></label>`;
+  el('cfgOptions').innerHTML = OPTIONS.filter(option => !option.sim).map(row).join('') +
+    '<div class="cfgrow"><code>NodeTimeout</code><b id="cfgNodeTimeout"></b><span></span></div>';
+  el('cfgSim').innerHTML = OPTIONS.filter(option => option.sim).map(row).join('');
+  el('cfgSubs').innerHTML = '<div class="cfgsub head"><span>Handler</span><span>Takes</span><span>Max attempts</span><span title="WithWorkers(n); empty uses Concurrency">Workers</span></div>' +
+    Object.entries(SUBS).map(([name, definition]) => `<div class="cfgsub"><span><code>${name}</code><small>${definition.event} · ${definition.durable ? 'durable' : 'not durable'}</small></span>` +
+      `<span><input type="number" min="0.5" max="600" step="0.5" value="${definition.handle / SEC}" data-sub-handle="${name}" aria-label="${name} takes, in seconds"> s</span>` +
+      (definition.durable ? `<span><input type="number" min="1" max="50" value="${definition.maxAttempts}" data-sub-max="${name}" aria-label="${name} max attempts"></span>`
+        : '<span class="muted">no retries</span>') +
+      `<span><input type="number" min="1" max="8" value="${definition.workers || ''}" placeholder="${config.concurrency}" data-sub-workers="${name}" title="WithWorkers(n); empty uses Concurrency" aria-label="${name} workers"></span>` + '</div>').join('');
+  el('cfgNodeTimeout').textContent = span(nodeTimeout()) + ' (6 heartbeats)';
+}
+
+const EVENT_COLOR = { OrderPlaced: '--placed', OrderShipped: '--shipped', PaymentReceived: '--paid', StockChanged: '--stock', OrderCancelled: '--cancel', AddAuditLog: '--muted' };
+
+// The rows are only rebuilt when a timer is added or removed, so typing in one is never interrupted.
+function buildTimers() {
+  el('timers').innerHTML = auto.timers.map(timer => `<div class="sub timerrow" style="--event: var(${EVENT_COLOR[timer.event]})">` +
+    `<input type="checkbox" data-at-on="${timer.id}"${timer.on ? ' checked' : ''} title="Timer on or off" aria-label="Timer on">` +
+    `<select class="small" data-at-event="${timer.id}" aria-label="Event">${EVENTS.map(name =>
+      `<option${name === timer.event ? ' selected' : ''}>${name}</option>`).join('')}</select>` +
+    `<small data-at-left="${timer.id}"></small>` +
+    `<button class="small" data-act="removetimer" data-id="${timer.id}" title="Remove this timer" aria-label="Remove timer">×</button>` +
+    `<div class="second"><label>every <input type="number" min="2" max="3600" value="${timer.every}" data-at-every="${timer.id}"> s</label>` +
+    `<label>on <select class="small" data-at-target="${timer.id}" id="target-${timer.id}" aria-label="Publish on"></select></label></div></div>`).join('');
+  for (const key of Object.keys(cache)) { if (key.startsWith('target-')) { delete cache[key]; } }
+  dirty = true;
+}
+
+function buildPublishPanel() {
+  el('pubEvent').innerHTML = EVENTS.map(name => `<option>${name}</option>`).join('');
+  el('rates').innerHTML = EVENTS.map(name => `<div class="rategroup"><span class="chip e-${name}">${name}</span>` +
+    Object.entries(SUBS).filter(([, definition]) => definition.event === name).map(([handler]) =>
+      `<label class="rate" title="Chance that a run of ${handler} throws"><span>${handler}</span>` +
+      `<input type="range" min="0" max="100" step="5" value="${auto.rates[handler]}" style="--value: ${auto.rates[handler]}" data-rate="${handler}" aria-label="${handler} fails">` +
+      `<b data-rate-label="${handler}">${auto.rates[handler]}%</b></label>`).join('') + '</div>').join('');
+  el('speeds').insertAdjacentHTML('beforeend',
+    SPEEDS.map(value => `<button class="small" data-act="speed" data-speed="${value}">${value}x</button>`).join(''));
+}
+
+function clearDom() {
+  for (const id of ['rows-nodes', 'rows-dead', 'rows-queue', 'hosts', 'log']) { el(id).innerHTML = ''; }
+}
+
+function render() {
+  const V = view(), shown = cursor === null ? lastShown() : cursor, entry = log[shown];
+  // Live: everything touched in the last seconds. Looking back: what that one step touched.
+  const touch = new Set(cursor === null ? lit.keys() : entry.touch);
+
+  renderDb(V, touch);
+  renderHosts(V, touch);
+  setHtml('pubhost', publishHostHtml(V));
+  setHtml('pubsubs', publishSubsHtml());
+
+  const active = auto.timers.filter(timer => timer.on).length;
+  el('simCount').textContent = active ? `(${active} on)` : '';
+  el('timersHint').textContent = auto.timers.length ? '' : 'No timers yet';
+  for (const timer of auto.timers) {
+    const known = V.hosts.some(host => host.id === timer.target);
+    const options = [['random', 'a random running node'], ['all', 'all running nodes']]
+      .concat(V.hosts.map(host => [host.id, label(host) + (host.status !== 'running' ? ' (down)' : (host.accepts ? '' : ' (no requests)'))]))
+      .concat(known || timer.target === 'random' || timer.target === 'all' ? [] : [[timer.target, 'a removed node']]);
+    setHtml('target-' + timer.id, options.map(([value, text]) => `<option value="${value}"${value === timer.target ? ' selected' : ''}>${text}</option>`).join(''));
+
+    const left = document.querySelector(`[data-at-left="${timer.id}"]`), next = timer.on ? V.autoNext[timer.id] : undefined;
+    const skipping = timer.on && !timerHosts(timer, V).length;
+    left.classList.toggle('skip', skipping);
+    left.title = skipping ? 'No running node that accepts requests: the timer skips its turn' : '';
+    if (next === undefined) { delete left.dataset.left; left.textContent = timer.on ? '' : 'off'; } else { left.dataset.left = next; }
+  }
+
+  const pct = value => (V.stats.runs ? ` (${(value / V.stats.runs * 100).toFixed(1)}%)` : '');
+  el('statEvents').textContent = V.evtSeq;
+  el('statRuns').textContent = V.stats.runs;
+  el('statCollisions').textContent = V.stats.collisions;
+  el('statTwice').textContent = V.stats.twice;
+  el('pctCollisions').textContent = pct(V.stats.collisions);
+  el('pctTwice').textContent = pct(V.stats.twice);
+  el('nodesHint').textContent = `nodes and their last heartbeat; dead after ${span(nodeTimeout())}`;
+
+  // While playing, the step panel and the log refresh about once a second and hold still under the pointer,
+  // so they can be read and clicked. Anything you do yourself shows at once.
+  const calm = playing && cursor === null;
+  if (calm && (logHover || performance.now() - lastLogAt < LOG_EVERY)) {
+    logStale = true;
+  } else {
+    lastLogAt = performance.now();
+    logStale = false;
+    const history = cursor !== null && cursor < log.length - 1
+      ? '<p class="note">You are looking at an earlier step. Play or any action continues from here and drops the later steps.</p>' : '';
+    el('nowStep').textContent = notice || `${fmtClock(entry.t)} · ${entry.title}`;
+    el('nowStep').classList.toggle('warn', !!notice);
+    setHtml('step', `<div class="meta">${fmtClock(entry.t)}</div><strong>${entry.title}</strong><p>${entry.text}</p>` +
+      history + (notice ? `<p class="note">${notice}</p>` : ''));
+
+    sync(el('log'), log.map((item, index) => ({ key: 's' + item.n, kind: item.kind,
+      cls: (index === shown ? 'current' : '') + (index > shown ? ' future' : ''),
+      data: { act: 'goto', index },
+      html: `<span class="t">${fmtClock(item.t)}</span>` +
+        `<span><span class="kind k-${item.kind}">${KINDS[item.kind]}</span>${item.title}</span>` })).filter(isShown).reverse(), 'li');
+  }
+
+  el('play').textContent = playing ? 'Pause' : 'Play';
+  el('addHost').disabled = V.hosts.length >= MAX_HOSTS;
+  for (const button of document.querySelectorAll('[data-act="publish"], [data-act="publishall"]')) { button.disabled = publishHost === null; }
+  for (const button of document.querySelectorAll('[data-speed]')) { button.classList.toggle('on', +button.dataset.speed === speed); }
+}
+
+function tick() {
+  const now = view().now;
+  el('clock').textContent = fmtClock(now);
+
+  for (const bar of document.querySelectorAll('[data-b0]')) {
+    const from = +bar.dataset.b0, to = +bar.dataset.b1;
+    bar.style.width = (Math.min(1, Math.max(0, (now - from) / (to - from))) * 100) + '%';
+  }
+  for (const label of document.querySelectorAll('[data-left]')) { label.textContent = fmtDur(+label.dataset.left - now); }
+  for (const label of document.querySelectorAll('[data-until]')) {
+    const left = +label.dataset.until - now;
+    label.textContent = left <= 0 ? fmtDur(-left) + ' late' : 'in ' + fmtDur(left);
+  }
+  // A row that is overdue turns yellow after 10 s and shades to red at 60 s.
+  for (const row of el('rows-queue').children) {
+    const late = row.dataset.due ? (now - +row.dataset.due) / SEC : 0;
+    const shade = late < 10 ? '' : `color-mix(in srgb, color-mix(in srgb, var(--fail) ${Math.round(Math.min(1, (late - 10) / 50) * 100)}%, var(--accent)) 32%, transparent)`;
+    if (row.dataset.shade !== shade) { row.dataset.shade = shade; row.style.backgroundColor = shade; }
+  }
+  for (const label of document.querySelectorAll('[data-since]')) {
+    const age = now - +label.dataset.since;
+    label.textContent = fmtDur(age) + ' ago';
+    label.classList.toggle('late', age > nodeTimeout());
+  }
+}
+
+// ---------- wiring ----------
+
+let lastFrame = performance.now();
+
+function frame(timestamp) {
+  const elapsed = Math.min(timestamp - lastFrame, 100);
+  lastFrame = timestamp;
+
+  if (playing && cursor === null) { advance(state.now + elapsed * speed); }
+  for (const [id, until] of lit) { if (until <= timestamp) { lit.delete(id); dirty = true; } }
+  if (logStale && !logHover && timestamp - lastLogAt >= LOG_EVERY) { dirty = true; }
+  if (dirty) { dirty = false; render(); }
+  tick();
+  requestAnimationFrame(frame);
+}
+
+document.addEventListener('click', event => {
+  const target = event.target.closest('[data-act]');
+  if (target && !target.disabled) { act(target.dataset.act, target.dataset); }
+});
+
+document.addEventListener('change', event => {
+  if (event.target.dataset.plan) { plan[event.target.dataset.plan] = +event.target.value; }
+  if (event.target.id === 'pubHost') { publishHost = event.target.value; dirty = true; }
+  if (event.target.dataset.deadplan) { deadPlan[event.target.dataset.deadplan] = event.target.value === 'rate' ? 'rate' : +event.target.value; }
+  const clamp = input => Math.min(+input.max, Math.max(+input.min, +input.value || +input.min));
+  if (event.target.dataset.cfg) {
+    goLive();
+    event.target.value = event.target.step === '1' ? Math.round(clamp(event.target)) : clamp(event.target);
+    setOption(event.target.dataset.cfg, +event.target.value);
+    el('cfgNodeTimeout').textContent = span(nodeTimeout()) + ' (6 heartbeats)';
+    for (const input of document.querySelectorAll('[data-sub-workers]')) { input.placeholder = config.concurrency; }
+    dirty = true;
+  }
+  if (event.target.dataset.subHandle) {
+    event.target.value = clamp(event.target);
+    SUBS[event.target.dataset.subHandle].handle = +event.target.value * SEC;
+    configRev++; dirty = true;
+  }
+  if (event.target.dataset.subWorkers) {
+    goLive();
+    if (event.target.value !== '') { event.target.value = Math.round(clamp(event.target)); }
+    const definition = SUBS[event.target.dataset.subWorkers];
+    if (event.target.value === '') { delete definition.workers; } else { definition.workers = +event.target.value; }
+    for (const host of runningHosts(state)) { addTask(state.now, 'pump', host.id); }
+    dirty = true;
+  }
+  if (event.target.dataset.subMax) {
+    event.target.value = Math.round(clamp(event.target));
+    SUBS[event.target.dataset.subMax].maxAttempts = +event.target.value;
+    configRev++; dirty = true;
+  }
+  if (event.target.id === 'showTicks') { showTicks = event.target.checked; if (cursor !== null && !isShown(log[cursor])) { cursor = lastShown(); } dirty = true; }
+  const timerOf = id => auto.timers.find(timer => timer.id === id);
+  if (event.target.dataset.atOn) { timerOf(event.target.dataset.atOn).on = event.target.checked; dirty = true; }
+  if (event.target.dataset.atEvent) {
+    timerOf(event.target.dataset.atEvent).event = event.target.value;
+    event.target.closest('.timerrow').style.setProperty('--event', `var(${EVENT_COLOR[event.target.value]})`);
+    delete state.autoNext[event.target.dataset.atEvent];
+    dirty = true;
+  }
+  if (event.target.dataset.atEvery) {
+    const every = Math.min(3600, Math.max(2, Math.round(+event.target.value) || 15));
+    event.target.value = every;
+    timerOf(event.target.dataset.atEvery).every = every;
+    delete state.autoNext[event.target.dataset.atEvery];
+    dirty = true;
+  }
+  if (event.target.dataset.atTarget) { timerOf(event.target.dataset.atTarget).target = event.target.value; dirty = true; }
+  if (event.target.id === 'pubEvent') { publishEvent = event.target.value; dirty = true; }
+});
+
+document.addEventListener('input', event => {
+  const name = event.target.dataset.rate;
+  if (!name) { return; }
+  auto.rates[name] = +event.target.value;
+  event.target.style.setProperty('--value', event.target.value);
+  document.querySelector(`[data-rate-label="${name}"]`).textContent = event.target.value + '%';
+});
+
+document.addEventListener('keydown', event => {
+  if (event.target.closest('select, button, input')) { return; }
+  if (event.key === ' ') { event.preventDefault(); act('play'); }
+  if (event.key === 'ArrowLeft') { act('back'); }
+  if (event.key === 'ArrowRight') { act('next'); }
+});
+
+for (const panel of [el('viewLog')]) {
+  panel.addEventListener('mouseenter', () => { logHover = true; });
+  panel.addEventListener('mouseleave', () => { logHover = false; });
+}
+
+buildPublishPanel();
+buildConfig();
+init();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
