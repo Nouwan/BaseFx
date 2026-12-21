@@ -20,7 +20,7 @@
         <None Include="..\Plugboard.Endpoints.Generator\bin\$(Configuration)\netstandard2.0\Plugboard.Endpoints.Generator.dll"
               Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
         <None Include="..\Plugboard.CodeAnalysis\bin\$(Configuration)\netstandard2.0\Plugboard.CodeAnalysis.dll" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
-        <None Include="..\..\README.md" Pack="true" PackagePath="\" Visible="false" />
+        <None Include="README.md" Pack="true" PackagePath="\" />
     </ItemGroup>
 
 </Project>

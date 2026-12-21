@@ -34,7 +34,7 @@
         <ProjectReference Include="..\Plugboard.CodeAnalysis\Plugboard.CodeAnalysis.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" PrivateAssets="all" />
         <None Include="..\Plugboard.Events.Generator\bin\$(Configuration)\netstandard2.0\Plugboard.Events.Generator.dll" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
         <None Include="..\Plugboard.CodeAnalysis\bin\$(Configuration)\netstandard2.0\Plugboard.CodeAnalysis.dll" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
-        <None Include="..\..\README.md" Pack="true" PackagePath="\" Visible="false" />
+        <None Include="README.md" Pack="true" PackagePath="\" />
         <None Include="build\Plugboard.Events.targets" Pack="true" PackagePath="build\" />
     </ItemGroup>
 
