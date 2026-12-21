@@ -1,54 +1,56 @@
-# Host flow: start, heartbeat, dead hosts, stop
+# Node flow: start, heartbeat, dead nodes, stop
 
-## Host starting
+## Node starting
 
 ```mermaid
 flowchart TD
-    start([Host starting]) --> node[Write the node row of this host]
+    start([Node starting]) --> node[Write the row of this node]
     node --> workers[Start the workers of every subscription]
     workers --> timers["Start the five timers: heartbeat, dead host check,<br/>postponed check, stale check, unclaimed check"]
     timers --> done([End])
 ```
 
-A timer only publishes a not-durable event; a subscription with one worker does the work.
+A timer only publishes a not-durable event; a subscription with one worker does the work. The heartbeat timer runs at
+exactly `HeartbeatInterval`; the four checks each run at their interval plus or minus 20%, so the nodes do not all
+check at the same moment.
 
 ## Heartbeat
 
 ```mermaid
 flowchart TD
     start([Heartbeat timer elapsed]) --> publish[Publish HeartbeatDue]
-    publish --> update[Set LastSeen on the node row of this host]
+    publish --> update[Set LastSeen on the row of this node]
     update --> exists{"Row<br/>updated?"}
     exists -- yes --> done([End])
-    exists -- no --> insert[Insert the node row]
+    exists -- no --> insert[Insert the row]
     insert --> done
 ```
 
-## Dead hosts
+## Dead nodes
 
 ```mermaid
 flowchart TD
     start([Dead host check timer elapsed]) --> publish[Publish DeadHostCheckDue]
-    publish --> read["Read the hosts without a heartbeat<br/>for NodeTimeout (6 x HeartbeatInterval)"]
-    read --> left{"Dead host<br/>left?"}
+    publish --> read["Read the nodes without a heartbeat<br/>for NodeTimeout (6 x HeartbeatInterval)"]
+    read --> left{"Dead node<br/>left?"}
     left -- no --> done([End])
-    left -- yes --> found[Publish DeadHostFound for that host]
-    found --> release[Release the events that host holds]
-    release --> remove[Remove the node row of that host]
+    left -- yes --> found[Publish DeadHostFound for that node]
+    found --> release[Release the events that node holds]
+    release --> remove[Remove the row of that node]
     remove --> left
 ```
 
-Released events belong to nobody and are picked up by the unclaimed check of any host, see [durability-flow.md](durability-flow.md).
+Released events belong to nobody and are picked up by the unclaimed check of any node, see [durability-flow.md](durability-flow.md).
 
-## Host stopping
+## Node stopping
 
 ```mermaid
 flowchart TD
-    start([Host stopping]) --> stop[Stop the workers and the timers]
-    stop --> release[Release the events this host holds]
-    release --> remove[Remove the node row of this host]
+    start([Node stopping]) --> stop[Stop the workers and the timers]
+    stop --> release[Release the events this node holds]
+    release --> remove[Remove the row of this node]
     remove --> ok{Succeeded?}
     ok -- yes --> done([End])
-    ok -- no --> warn["Log a warning; other hosts take the events over<br/>after NodeTimeout"]
+    ok -- no --> warn["Log a warning; other nodes take the events over<br/>after NodeTimeout"]
     warn --> done
 ```

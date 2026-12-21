@@ -19,10 +19,10 @@ flowchart TD
     ok -- yes --> finish[Delete event from the event queue]
     ok -- no --> last{"Attempts >=<br/>MaxAttempts?"}
     last -- yes --> dead
-    last -- no --> retry["Keep it reserved for this host,<br/>postponed until now + backoff"]
+    last -- no --> retry["Keep it reserved for this node,<br/>postponed until now + backoff"]
     dead --> done
     finish --> done
     retry --> done
 ```
 
-Deleting and retrying only touch the row when its id, owner and attempts are unchanged; when another host took the event over, nothing is written. A postponed event that is due is picked up by the postponed check, see [durability-flow.md](durability-flow.md).
+Deleting, retrying and dead-lettering only touch the row when its id, owner and attempts are unchanged; when another node took the event over, nothing is written. A postponed event that is due is picked up by the postponed check, see [durability-flow.md](durability-flow.md).
