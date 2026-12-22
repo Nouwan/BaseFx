@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Plugboard.Events;
 
-/// <summary>A queued event that failed for the last time</summary>
+/// <summary>A delivery that failed for the last time</summary>
 [EntityTypeConfiguration(typeof(DeadLetterConfiguration))]
 public sealed class DeadLetter
 {

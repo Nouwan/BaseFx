@@ -16,14 +16,14 @@ public static class EventStoreExtensions
     extension(IEventStoreContext context)
     {
         /// <summary>
-        /// Retries a dead lettered delivery by re-adding it to the queue
+        /// Retries a dead letter by turning it back into a delivery
         /// </summary>
-        /// <param name="deadLetter">Item to retry delivery</param>
+        /// <param name="deadLetter">Dead letter to retry</param>
         /// <param name="ct">Cancellation token</param>
         public async Task RetryDeadLetterAsync(DeadLetter deadLetter, CancellationToken ct)
         {
             context.DeadLetters.Remove(deadLetter);
-            context.EventQueue.Add(EventDelivery.RetryDeadLetter(deadLetter));
+            context.Deliveries.Add(EventDelivery.RetryDeadLetter(deadLetter));
             await context.SaveChangesAsync(ct).ConfigureAwait(false);
         }
 
@@ -31,14 +31,14 @@ public static class EventStoreExtensions
         {
             DateTimeOffset now = time.GetUtcNow();
 
-            int seen = await context.QueueNodes
-                .Where(queueNode => queueNode.Id == node)
-                .ExecuteUpdateAsync(setters => setters.SetProperty(queueNode => queueNode.LastSeen, now), ct)
+            int seen = await context.Nodes
+                .Where(eventNode => eventNode.Id == node)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(eventNode => eventNode.LastSeen, now), ct)
                 .ConfigureAwait(false);
 
             if (seen == 0)
             {
-                context.QueueNodes.Add(new QueueNode { Id = node, LastSeen = now });
+                context.Nodes.Add(new EventNode { Id = node, LastSeen = now });
                 await context.SaveChangesAsync(ct).ConfigureAwait(false);
             }
         }
@@ -48,7 +48,7 @@ public static class EventStoreExtensions
             DateTimeOffset now = time.GetUtcNow();
             NodeId? nobody = null;
 
-            return context.EventQueue
+            return context.Deliveries
                 .Where(delivery => delivery.LockedBy == node)
                 .ExecuteUpdateRetryAsync(setters => setters
                     .SetProperty(delivery => delivery.LockedBy, nobody)
@@ -56,8 +56,8 @@ public static class EventStoreExtensions
         }
 
         internal Task<int> RemoveNodeAsync(NodeId node, TimeProvider time, CancellationToken ct) =>
-            context.QueueNodes
-                .Where(queueNode => queueNode.Id == node)
+            context.Nodes
+                .Where(eventNode => eventNode.Id == node)
                 .ExecuteDeleteRetryAsync(time, ct);
 
         private IQueryable<EventDelivery> WhereUnchanged(EventDelivery delivery)
@@ -66,7 +66,7 @@ public static class EventStoreExtensions
             NodeId? lockedBy = delivery.LockedBy;
             int attempts = delivery.Attempts;
 
-            return context.EventQueue
+            return context.Deliveries
                 .Where(stored => (stored.Id == id) && (stored.LockedBy == lockedBy) && (stored.Attempts == attempts));
         }
 
@@ -86,7 +86,7 @@ public static class EventStoreExtensions
 
         internal Task<bool> DeadLetterAsync(EventDelivery delivery, string error, TimeProvider time, CancellationToken ct)
         {
-            context.EventQueue.Remove(delivery);
+            context.Deliveries.Remove(delivery);
             context.DeadLetters.Add(DeadLetter.Create(delivery, error, time.GetUtcNow()));
             return context.SaveChangesRetryAsync(time, ct);
         }

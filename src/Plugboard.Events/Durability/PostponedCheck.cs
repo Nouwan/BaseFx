@@ -20,7 +20,7 @@ internal static class PostponedCheck
         NodeId node = router.Node;
         await using IEventStoreContext context = createContext();
 
-        List<EventDelivery> found = await context.EventQueue
+        List<EventDelivery> found = await context.Deliveries
             .AsNoTracking()
             .Where(delivery => (delivery.LockedBy == node) && (delivery.NotBefore <= now))
             .OrderBy(delivery => delivery.NotBefore)

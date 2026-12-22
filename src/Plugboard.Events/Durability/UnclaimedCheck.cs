@@ -20,7 +20,7 @@ internal static class UnclaimedCheck
         string[] subscriptions = router.DurableSubscriptionNames();
         await using IEventStoreContext context = createContext();
 
-        List<EventDelivery> found = await context.EventQueue
+        List<EventDelivery> found = await context.Deliveries
             .AsNoTracking()
             .Where(delivery => (delivery.LockedBy == null) && ((delivery.NotBefore == null) || (delivery.NotBefore <= now)))
             .Where(delivery => subscriptions.Contains(delivery.Subscription))

@@ -30,7 +30,7 @@ internal sealed class Node : IAsyncDisposable
 
     private static void RunChecksOnlyWhenPublished(PlugboardEventsOptions options)
     {
-        options.DeadHostCheckInterval = OnlyWhenPublished;
+        options.DeadNodeCheckInterval = OnlyWhenPublished;
         options.PostponedCheckInterval = OnlyWhenPublished;
         options.StaleCheckInterval = OnlyWhenPublished;
         options.UnclaimedCheckInterval = OnlyWhenPublished;
@@ -85,7 +85,7 @@ internal sealed class Node : IAsyncDisposable
         delivery.Reserve(Id, now);
 
         await using ShopContext context = CreateContext();
-        context.EventQueue.Add(delivery);
+        context.Deliveries.Add(delivery);
         await context.SaveChangesAsync();
     }
 
@@ -104,7 +104,7 @@ internal sealed class Node : IAsyncDisposable
     public async Task<IReadOnlyList<EventDelivery>> QueueAsync()
     {
         await using ShopContext context = CreateContext();
-        return await context.EventQueue.AsNoTracking().ToListAsync();
+        return await context.Deliveries.AsNoTracking().ToListAsync();
     }
 
     public async Task<IReadOnlyList<DeadLetter>> DeadLettersAsync()
@@ -113,10 +113,10 @@ internal sealed class Node : IAsyncDisposable
         return await context.DeadLetters.AsNoTracking().ToListAsync();
     }
 
-    public async Task<IReadOnlyList<QueueNode>> NodesAsync()
+    public async Task<IReadOnlyList<EventNode>> NodesAsync()
     {
         await using ShopContext context = CreateContext();
-        return await context.QueueNodes.AsNoTracking().ToListAsync();
+        return await context.Nodes.AsNoTracking().ToListAsync();
     }
 
     public async Task StopAsync()

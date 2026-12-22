@@ -1,6 +1,6 @@
 namespace Plugboard.Events;
 
-/// <summary>The settings of one subscribed handler; the subscription is built from them when the host starts.</summary>
+/// <summary>The settings of one subscribed handler; the subscription is built from them when the node starts.</summary>
 public sealed class SubscriptionBuilder
 {
     internal SubscriptionBuilder(string name, string eventName, Func<EventDelivery, SubscriptionContext, IServiceProvider, CancellationToken, Task> invoke)
@@ -33,7 +33,7 @@ public sealed class SubscriptionBuilder
         return this;
     }
 
-    /// <summary>Dead-letters a queued event after <paramref name="maxAttempts"/> attempts.</summary>
+    /// <summary>Dead-letters a delivery after <paramref name="maxAttempts"/> attempts.</summary>
     public SubscriptionBuilder WithMaxAttempts(int maxAttempts)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxAttempts);

@@ -278,12 +278,12 @@
     <button class="danger" data-act="reset" title="Start over: clears the tables, the nodes and the log">Reset</button>
     <div class="spacer"></div>
     <div class="stats">
-      <span title="Events published: by you, by timers and by handlers as a follow-up. An event with three handlers counts once">Events <b id="statEvents">0</b></span>
-      <span title="Handler runs that finished, successful or not. The package's own handlers are not counted">Handlers ran <b id="statRuns">0</b></span>
-      <span title="A claim that lost: another node changed the row between the check reading it and the claim reserving it. The percentage is against handlers ran">Collisions <b id="statCollisions">0</b><i id="pctCollisions"></i></span>
+      <span title="Events published: by you, by timers and by handlers as a follow-up. An event with three subscriptions counts once">Events <b id="statEvents">0</b></span>
+      <span title="Handler runs that finished, successful or not. The package's own subscriptions are not counted">Handlers ran <b id="statRuns">0</b></span>
+      <span title="A claim that lost: another node changed the row between the check reading it and the claim writing to it. The percentage is against handlers ran">Collisions <b id="statCollisions">0</b><i id="pctCollisions"></i></span>
       <span title="Durable deliveries whose handler ran to the end more than once, for example when the result could not be stored and another node took the row over. The percentage is against handlers ran">Executed twice <b id="statTwice">0</b><i id="pctTwice"></i></span>
     </div>
-    <button data-act="config" title="Package options and handler settings">Config</button>
+    <button data-act="config" title="Package options and subscription settings">Config</button>
   </section>
 
   <div class="cols">
@@ -313,7 +313,7 @@
           <div class="simsec" id="simRates">
             <button class="cap" data-act="fold" data-target="simRates"><span class="caret"></span>Failure rates <small>chance that a handler run throws</small></button>
             <div class="secbody">
-              <p class="hint">For events published by a timer and what their handlers publish, and for a dead letter retried with "use failure rate". Applies at once, also to events already waiting or being retried. Events you publish yourself use the choice you make there.</p>
+              <p class="hint">For events published by a timer and what their handlers publish, and for a dead letter retried with "use failure rate". Applies at once, also to deliveries already waiting or being retried. Events you publish yourself use the choice you make there.</p>
               <div id="rates"></div>
             </div>
           </div>
@@ -325,8 +325,8 @@
           Times are in your local time and start when the page loads. Durations start at the package defaults and can be changed under Config: heartbeat every 10 s, a node is dead
           after 60 s without one, checks every 30 s and the stale check every 10 min (each ±20% per node), retries after 1, 2, 5, 10, 15, 30
           and 60 min, then every 60 min. send-mail allows 12 attempts, so with "always fails" it reaches the 60 min wait five times before it is dead-lettered.</p>
-        <p>Simplified: a handler is picked up after 0.5 s and takes a fixed time (by default stock-cache 3 s, dashboard 4 s, mark-paid 5 s, send-mail 6 s, notify 8 s), the package's own handlers take 1.5 s (0.3 s per claim) where the real ones take milliseconds, so you can see them and so two claims can collide, a check reserves what it finds in the same step, every
-          node runs the same subscriptions, and events are published outside a transaction. The database icon on a node takes the connection away from that node only; the database and the other nodes keep working. Only the publishing node gets an event in memory;
+        <p>Simplified: a delivery is picked up after 0.5 s and its handler takes a fixed time (by default stock-cache 3 s, dashboard 4 s, mark-paid 5 s, send-mail 6 s, notify 8 s), the package's own subscriptions take 1.5 s (0.3 s per claim) where the real ones take milliseconds, so you can see them and so two claims can collide, a check reserves what it finds in the same step, every
+          node runs the same subscriptions, and events are published outside a transaction. The database icon on a node takes the connection away from that node only; the database and the other nodes keep working. Only the publishing node gets the deliveries in memory;
           other nodes see durable rows through their checks. A node that restarts gets a new node id, which is what Recover shows.</p>
       </details>
     </div>
@@ -339,23 +339,23 @@
         <div id="viewLog" hidden>
           <div class="step" id="step"></div>
           <div class="logbar"><span title="Newest first. Click a step to see that moment; the simulation pauses until you press Play. While playing, the list refreshes about once a second and holds still under the pointer.">Steps, newest first</span>
-            <label class="check" title="Also show the runs of the package's own handlers that changed nothing, such as every heartbeat and every check that found no rows">
+            <label class="check" title="Also show the runs of the package's own subscriptions that changed nothing, such as every heartbeat and every check that found no rows">
               <input type="checkbox" id="showTicks"> show internal log</label></div>
           <ol class="log" id="log"></ol>
         </div>
         <div id="viewDb">
         <div class="table t-nodes">
-          <h3>Nodes <b class="total" id="count-nodes">0</b> <small id="nodesHint"></small></h3>
+          <h3>BaseFx_Nodes <b class="total" id="count-nodes">0</b> <small id="nodesHint"></small></h3>
           <div class="row head"><span>Id</span><span>LastSeen</span></div>
           <div class="rows" id="rows-nodes"></div><div class="empty">No rows</div>
         </div>
         <div class="table t-dead">
-          <h3>DeadLetters <b class="total" id="count-dead">0</b> <small>deliveries that failed for the last time</small></h3>
+          <h3>BaseFx_DeadLetters <b class="total" id="count-dead">0</b> <small>deliveries that failed for the last time</small></h3>
           <div class="row head"><span>Event</span><span>Subscription</span><span>Attempts</span><span>Error</span></div>
           <div class="rows" id="rows-dead"></div><div class="empty">No rows</div>
         </div>
         <div class="table t-queue">
-          <h3>EventQueue <b class="total" id="count-queue">0</b> <small>one row per durable delivery that is not finished</small></h3>
+          <h3>BaseFx_Deliveries <b class="total" id="count-queue">0</b> <small>one row per durable delivery that is not finished</small></h3>
           <div class="row head"><span>Event</span><span>Subscription</span><span>Attempts</span><span>LockedBy</span><span>NotBefore</span></div>
           <div class="rows" id="rows-queue"></div><div class="empty">No rows</div>
         </div>
@@ -376,12 +376,12 @@
     <form method="dialog"><button class="small primary">Close</button></form></h2>
   <h3>PlugboardEventsOptions</h3>
   <div id="cfgOptions"></div>
-  <h3>Internal handlers (simulation only)</h3>
+  <h3>Internal subscriptions (simulation only)</h3>
   <div id="cfgSim"></div>
   <p class="hint">In the package these take milliseconds. They are slow here so you can see them, and so two claims for the same row can overlap.</p>
-  <h3>Handlers</h3>
+  <h3>Subscriptions</h3>
   <div id="cfgSubs"></div>
-  <p class="hint">Changes apply at once: a changed interval restarts that timer on every running node, a changed handler counts from its next run.
+  <p class="hint">Changes apply at once: a changed interval restarts that timer on every running node, a changed subscription counts from its next delivery.
     The package itself reads its options once, when the node starts.</p>
 </dialog>
 
@@ -393,15 +393,15 @@ const PICKUP = 500, BATCH = 10, MAX_HOSTS = 10;
 // PlugboardEventsOptions, in seconds. NodeTimeout is not an option: it is six heartbeats.
 const OPTIONS = [
   { key: 'heartbeat', name: 'HeartbeatInterval', value: 10 },
-  { key: 'deadhost', name: 'DeadHostCheckInterval', value: 30 },
+  { key: 'deadnode', name: 'DeadNodeCheckInterval', value: 30 },
   { key: 'postponed', name: 'PostponedCheckInterval', value: 30 },
   { key: 'unclaimed', name: 'UnclaimedCheckInterval', value: 30 },
   { key: 'stale', name: 'StaleCheckInterval', value: 600 },
   { key: 'staleTimeout', name: 'StaleDeliveryTimeout', value: 3600 },
   { key: 'concurrency', name: 'Concurrency', value: 2, unit: 'workers', max: 8 },
-  // Not package options: how long the package's own handlers take here. In reality that is milliseconds.
-  { key: 'check', name: 'Heartbeat, check and release handlers take', value: 1.5, sim: true, min: 0.1, max: 30, step: 0.1 },
-  { key: 'claim', name: 'Claim handler takes, per row', value: 0.3, sim: true, min: 0.1, max: 30, step: 0.1 },
+  // Not package options: how long the package's own subscriptions take here. In reality that is milliseconds.
+  { key: 'check', name: 'Heartbeat, checks and releases take', value: 1.5, sim: true, min: 0.1, max: 30, step: 0.1 },
+  { key: 'claim', name: 'Claim takes, per row', value: 0.3, sim: true, min: 0.1, max: 30, step: 0.1 },
 ];
 const config = Object.fromEntries(OPTIONS.map(option => [option.key, option.value]));
 let configRev = 0;
@@ -416,7 +416,7 @@ const TIMERS = [
   { key: 'heartbeat', label: 'Heartbeat', jitter: false },
   { key: 'postponed', label: 'Postponed check', jitter: true },
   { key: 'unclaimed', label: 'Unclaimed check', jitter: true },
-  { key: 'deadhost', label: 'Dead host check', jitter: true },
+  { key: 'deadnode', label: 'Dead node check', jitter: true },
   { key: 'stale', label: 'Stale check', jitter: true },
 ];
 // The package's own subscriptions: all not durable with one worker. A timer only publishes the event; these handle it.
@@ -424,8 +424,8 @@ const INTERNAL = [
   { sub: 'heartbeat', timer: 'heartbeat', on: 'HeartbeatDue' },
   { sub: 'postponed-check', timer: 'postponed', on: 'PostponedCheckDue' },
   { sub: 'unclaimed-check', timer: 'unclaimed', on: 'UnclaimedCheckDue' },
-  { sub: 'dead-host-check', timer: 'deadhost', on: 'DeadHostCheckDue' },
-  { sub: 'dead-host-release', on: 'DeadHostFound' },
+  { sub: 'dead-node-check', timer: 'deadnode', on: 'DeadNodeCheckDue' },
+  { sub: 'dead-node-release', on: 'DeadNodeFound' },
   { sub: 'stale-check', timer: 'stale', on: 'StaleCheckDue' },
   { sub: 'unknown-node-release', on: 'StaleCheckDue' },
   { sub: 'claim', on: 'ClaimableEventFound' },
@@ -504,7 +504,7 @@ function init() {
   notice = '';
   const first = startHost(), second = startHost();
   record('host', 'Two nodes running',
-    `${label(first)} and ${label(second)} each wrote a row to the Nodes table when they started and now keep it fresh with a heartbeat. ` +
+    `${label(first)} and ${label(second)} each wrote a row to the BaseFx_Nodes table when they started and now keep it fresh with a heartbeat. ` +
     `Both run the same ${Object.keys(SUBS).length} subscriptions. Some handlers publish follow-up events when they succeed: an AddAuditLog for ${AUDIT}, and for reserve-order and cancel-order also a StockChanged.` + ' Publish an event to see it move.', [first.id, second.id]);
 }
 
@@ -546,7 +546,7 @@ const newTimer = timer => {
 const newTimers = () => TIMERS.map(newTimer);
 
 // ---------- the package's own subscriptions ----------
-// A timer only publishes an event. The handler does the work when it finishes, like any other not-durable handler with one worker.
+// A timer only publishes an event. The subscription does the work when it finishes, like any other not-durable subscription with one worker.
 
 const newInternal = () => Object.fromEntries(INTERNAL.map(item => [item.sub, { waiting: [], running: [] }]));
 
@@ -614,7 +614,7 @@ function enqueue(host, delivery) {
 const willFail = item => (!item.timed ? item.fails > 0 : Math.random() * 100 < auto.rates[item.sub]);
 
 // The last step of some handlers is to publish follow-up events through SaveChanges, like any other publish: a durable
-// delivery is stored already reserved by this host, and every delivery goes straight into this host's queues.
+// delivery is stored already claimed by this node, and every delivery goes straight into this node's queues.
 // All of those handlers use the database, so one that got this far has a connection.
 function publishFollowUps(host, source, item) {
   const published = [], ids = [];
@@ -649,7 +649,7 @@ function publish(name, hostId, timed) {
   const inMemoryOnly = !host.db;
   if (inMemoryOnly && Object.values(SUBS).some(definition => definition.event === name && definition.durable)) {
     record('db', `${name} not published on ${label(host)}`,
-      `${label(host)} cannot reach the database. Published on an entity, SaveChanges throws and your data and the EventQueue rows are saved together, ` +
+      `${label(host)} cannot reach the database. Published on an entity, SaveChanges throws and your data and the BaseFx_Deliveries rows are saved together, ` +
       'so neither exists. Published with EventPublisher, storing the durable deliveries throws first. Either way nothing is handed over, ' +
       'not even to the not-durable subscriptions.', [host.id]);
     return;
@@ -678,10 +678,10 @@ function publish(name, hostId, timed) {
   if (inMemoryOnly) {
     text += ': this event has no durable subscription, so there is nothing to store and the database is never touched.';
   } else if (durable.length) {
-    text += ` and one EventQueue row for ${durable.join(', ')} in the same save, so either both exist or neither. ` +
-      `The row is already reserved by ${label(host)} as attempt 1 and goes straight into that host's queue.`;
+    text += ` and one BaseFx_Deliveries row for ${durable.join(', ')} in the same save, so either both exist or neither. ` +
+      `The row is already claimed by ${label(host)} as attempt 1 and goes straight into that node's queue.`;
   } else {
-    text += '. This event has no durable subscription, so no EventQueue row is written.';
+    text += '. This event has no durable subscription, so no BaseFx_Deliveries row is written.';
   }
   if (notDurable.length) {
     text += ` ${notDurable.join(', ')} is not durable: its delivery exists only in the memory of ${label(host)}, there is no row.`;
@@ -717,7 +717,7 @@ function start(host, sub, delivery) {
   record('run', `${sub} #${delivery.evt} try ${delivery.attempts}`,
     `A worker of ${label(host)} took ${tag(delivery)} from the queue and calls the handler in its own DI scope. ` +
     (definition.durable
-      ? `The handler sees Attempt = ${delivery.attempts} in its SubscriptionContext. The EventQueue row stays until the handler returns.`
+      ? `The handler sees Attempt = ${delivery.attempts} in its SubscriptionContext. The BaseFx_Deliveries row stays until the handler returns.`
       : 'Nothing is stored: if this node stops now, the delivery is gone.'),
     [delivery.id, host.id]);
 }
@@ -777,7 +777,7 @@ function store(host, sub, item) {
       const what = item.outcome === 'ok' ? 'The handler returned'
         : (item.noDatabase ? 'The handler threw because it could not reach the database' : 'The handler threw');
       record('db', `${sub} #${item.evt} result not stored`,
-        `${what}, but ${label(host)} cannot write that to EventQueue. The worker retries the write after 1, 2, 5, 10, 30 and 60 s, then 5 and 10 min (each ±20%), ` +
+        `${what}, but ${label(host)} cannot write that to BaseFx_Deliveries. The worker retries the write after 1, 2, 5, 10, 30 and 60 s, then 5 and 10 min (each ±20%), ` +
         'and handles nothing else until it succeeds. The row still says attempt ' + item.attempts + ` and LockedBy ${label(host)}.`, touch);
     }
     dirty = true;
@@ -789,29 +789,29 @@ function store(host, sub, item) {
 
   if (!unchanged) {
     record('ok', `${sub} #${item.evt} result ignored`,
-      `The write only applies when the row is still reserved by ${label(host)} with attempt ${item.attempts}. It no longer is: another node took the ` +
+      `The write only applies when the row is still claimed by ${label(host)} with attempt ${item.attempts}. It no longer is: another node took the ` +
       'delivery over, so the write matched no row and changed nothing. If the handler did run here, it has now run on two nodes: at least once.', touch);
   } else if (item.outcome === 'past') {
     deadLetter(row, `Attempt ${item.attempts} is past the limit of ${definition.maxAttempts}.`);
     record('dead', `${sub} #${item.evt} past its limit`,
       `${sub} allows ${definition.maxAttempts} attempts and this would be attempt ${item.attempts}, so the handler is not called. ` +
-      'A takeover costs an attempt even though the handler may never have finished. The row moved from EventQueue to DeadLetters.', touch);
+      'A takeover costs an attempt even though the handler may never have finished. The row moved from BaseFx_Deliveries to BaseFx_DeadLetters.', touch);
   } else if (item.outcome === 'ok') {
     state.db.queue = state.db.queue.filter(other => other !== row);
     record('ok', `${sub} #${item.evt} on try ${item.attempts}`,
-      'The handler returned without an exception, so the row is deleted from EventQueue. Had the node crashed between the handler ' +
-      'finishing and this delete, the event would be handled again: at least once, which is why handlers must be idempotent.' + (item.audit || ''), touch.concat(item.also || []));
+      'The handler returned without an exception, so the row is deleted from BaseFx_Deliveries. Had the node crashed between the handler ' +
+      'finishing and this delete, the delivery would be handled again: at least once, which is why handlers must be idempotent.' + (item.audit || ''), touch.concat(item.also || []));
   } else if (item.outcome === 'dead') {
     deadLetter(row, item.noDatabase ? 'InvalidOperationException: database unreachable' : 'InvalidOperationException: handler failed');
     record('dead', `${sub} #${item.evt} after ${item.attempts} tries`,
-      `Attempt ${item.attempts} was the last of ${definition.maxAttempts}. The row moved from EventQueue to DeadLetters with the error. ` +
+      `Attempt ${item.attempts} was the last of ${definition.maxAttempts}. The row moved from BaseFx_Deliveries to BaseFx_DeadLetters with the error. ` +
       'It stays there until you call RetryDeadLetterAsync.', touch);
   } else {
     const delay = BACKOFF[Math.min(Math.max(item.attempts, 1), BACKOFF.length) - 1];
     row.notBefore = state.now + delay;
     row.updatedAt = state.now;
     record('fail', `${sub} #${item.evt} retry in ${fmtBackoff(delay)}`,
-      `The handler threw on attempt ${item.attempts} of ${definition.maxAttempts}. The row stays reserved by ${label(host)} with NotBefore set ` +
+      `The handler threw on attempt ${item.attempts} of ${definition.maxAttempts}. The row stays claimed by ${label(host)} with NotBefore set ` +
       `${fmtBackoff(delay)} ahead. Nothing is waiting in memory: the postponed check of ${label(host)} picks the row up once it is due.`, touch);
   }
 
@@ -837,11 +837,11 @@ function toggleDatabase(id) {
   if (!host.db) {
     record('db', `${label(host)} lost its connection`,
       'Only this node is affected. Its heartbeat and its checks now fail, each with a warning. Handlers that do not use the database keep running, ' +
-      'but no result can be stored. Once its heartbeat in Nodes is older than {NT}, the dead host check of another node declares this node dead ' +
+      'but no result can be stored. Once its heartbeat in BaseFx_Nodes is older than {NT}, the dead node check of another node declares this node dead ' +
       'and releases its rows, and an unclaimed check takes them over.', [host.id]);
   } else {
     record('db', `${label(host)} reconnected`,
-      'Its next heartbeat writes its Nodes row again if that was removed. Writes that were waiting go through at their next retry; ' +
+      'Its next heartbeat writes its BaseFx_Nodes row again if that was removed. Writes that were waiting go through at their next retry; ' +
       'for a delivery another node took over in the meantime the write matches no row and changes nothing.', [host.id]);
   }
 }
@@ -870,16 +870,16 @@ function doneInternal(host, name, id) {
   const where = `plugboard.${name} on ${label(host)}`, now = state.now, rows = state.db.queue;
   const idle = text => record('tick', `${name} on ${label(host)}`, `${where} handled ${INTERNAL.find(entry => entry.sub === name).on}: ${text}`, [host.id, host.node]);
   const found = (title, text, list) => record('timer', title, `${where} ${text}: ${listing(list)}. It published ClaimableEventFound for each; ` +
-    'plugboard.claim reserves them one at a time.', list.map(row => row.id).concat(host.id));
+    'plugboard.claim claims them one at a time.', list.map(row => row.id).concat(host.id));
 
   if (!host.db) {
-    // Every internal handler starts with a query or an update: without a database it throws and the event is dropped.
+    // Every internal subscription starts with a query or an update: without a database it throws and the delivery is dropped.
     record('tick', `${name} failed on ${label(host)}`,
-      `${where} could not reach the database, so its handler threw. The subscription is not durable: the event is dropped with a warning` +
+      `${where} could not reach the database, so it failed. The subscription is not durable: the delivery is dropped with a warning` +
       (name === 'claim' ? ', and the row waits for the next check to find it again.' : ' and the next tick tries again.'), [host.id]);
   } else if (name === 'heartbeat') {
     beat(host);
-    idle('it set LastSeen of this node in Nodes to now.');
+    idle('it set LastSeen of this node in BaseFx_Nodes to now.');
   } else if (name === 'postponed-check') {
     const list = publishFound(host, rows.filter(row => row.lockedBy === host.node && row.notBefore !== null && row.notBefore <= now)
       .sort((a, b) => a.notBefore - b.notBefore));
@@ -887,36 +887,36 @@ function doneInternal(host, name, id) {
     else { idle('it looked for its own rows whose NotBefore has passed and found none.'); }
   } else if (name === 'unclaimed-check') {
     const list = publishFound(host, rows.filter(row => row.lockedBy === null && (row.notBefore === null || row.notBefore <= now)));
-    if (list.length) { found(`Unclaimed on ${label(host)}: found ${list.length}`, 'found rows that no node has reserved', list); }
-    else { idle('it looked for rows that no node has reserved and found none.'); }
+    if (list.length) { found(`Unclaimed on ${label(host)}: found ${list.length}`, 'found rows that no node has claimed', list); }
+    else { idle('it looked for rows that no node has claimed and found none.'); }
   } else if (name === 'stale-check') {
     const list = publishFound(host, rows.filter(row => row.lockedBy === host.node && row.notBefore === null && row.updatedAt < now - config.staleTimeout * SEC));
-    if (list.length) { found(`Stale on ${label(host)}: found ${list.length}`, `found rows it reserved more than ${span(config.staleTimeout * SEC)} ago and never finished`, list); }
+    if (list.length) { found(`Stale on ${label(host)}: found ${list.length}`, `found rows it claimed more than ${span(config.staleTimeout * SEC)} ago and never finished`, list); }
     else { idle(`it found no row of its own untouched for more than ${span(config.staleTimeout * SEC)}.`); }
   } else if (name === 'unknown-node-release') {
     const orphans = rows.filter(row => row.lockedBy !== null && !state.db.nodes.some(node => node.id === row.lockedBy));
     for (const row of orphans) { row.lockedBy = null; row.updatedAt = now; }
     if (orphans.length) {
       record('timer', `Stale on ${label(host)}: ${orphans.length} released`,
-        `${where} found rows reserved by a node that is not in Nodes and unreserved them, so an unclaimed check can take them.`,
+        `${where} found rows claimed by a node that is not in BaseFx_Nodes and released them, so an unclaimed check can take them.`,
         orphans.map(row => row.id).concat(host.id));
-    } else { idle('it found no row reserved by a node that is missing from Nodes.'); }
-  } else if (name === 'dead-host-check') {
+    } else { idle('it found no row claimed by a node that is missing from BaseFx_Nodes.'); }
+  } else if (name === 'dead-node-check') {
     const dead = state.db.nodes.filter(node => node.lastSeen < now - nodeTimeout());
-    for (const node of dead) { enqueueInternal(host, 'dead-host-release', { node: node.id }); }
+    for (const node of dead) { enqueueInternal(host, 'dead-node-release', { node: node.id }); }
     if (dead.length) {
       record('timer', `${dead.map(node => short(node.id)).join(', ')} found dead`,
-        `${where} found ${plural(dead.length, 'node')} without a heartbeat for more than {NT} and published DeadHostFound for each. ` +
-        'plugboard.dead-host-release does the releasing.', dead.map(node => node.id).concat(host.id));
+        `${where} found ${plural(dead.length, 'node')} without a heartbeat for more than {NT} and published DeadNodeFound for each. ` +
+        'plugboard.dead-node-release does the releasing.', dead.map(node => node.id).concat(host.id));
     } else { idle('it looked for nodes whose LastSeen is older than {NT} and found none.'); }
-  } else if (name === 'dead-host-release') {
+  } else if (name === 'dead-node-release') {
     const node = state.db.nodes.find(candidate => candidate.id === item.node), released = rows.filter(row => row.lockedBy === item.node);
     for (const row of released) { row.lockedBy = null; row.updatedAt = now; }
     state.db.nodes = state.db.nodes.filter(other => other !== node);
     const owner = state.hosts.find(other => other.node === item.node);
     if (node || released.length) {
       record('timer', `${short(item.node)} declared dead`,
-        `${where} released ${plural(released.length, 'row')} that ${short(item.node)} had reserved (LockedBy is NULL again) and removed it from Nodes. ` +
+        `${where} released ${plural(released.length, 'row')} that ${short(item.node)} had claimed (LockedBy is NULL again) and removed it from BaseFx_Nodes. ` +
         'The next unclaimed check of any node finds the rows.', released.map(row => row.id).concat(host.id, item.node, owner ? owner.id : []));
     } else { idle(`another node had already released ${short(item.node)}, so there was nothing left to do.`); }
   } else if (name === 'claim') {
@@ -930,12 +930,12 @@ function doneInternal(host, name, id) {
       row.updatedAt = now;
       enqueue(host, { id: row.id, evt: row.evt, name: row.name, sub: row.sub, attempts: row.attempts, durable: true, fails: 0 });
       record('timer', `claim #${item.evt} ${item.target} on ${label(host)}`,
-        `${where} reserved ${what}: LockedBy is ${label(host)}, NotBefore is cleared and Attempts is now ${row.attempts}. The update only matches while ` +
+        `${where} claimed ${what}: LockedBy is ${label(host)}, NotBefore is cleared and Attempts is now ${row.attempts}. The update only matches while ` +
         'LockedBy and Attempts are still what the check read. The delivery is back in the queue of its subscription.', [row.id, host.id]);
     } else {
       state.stats.collisions++;
       record('clash', `claim #${item.evt} ${item.target} lost on ${label(host)}`,
-        `${where} tried to reserve ${what}, but the row changed after the check read it` + (row
+        `${where} tried to claim ${what}, but the row changed after the check read it` + (row
           ? ` (LockedBy is now ${row.lockedBy ? short(row.lockedBy) : 'NULL'}, Attempts ${row.attempts}; the check saw ${item.lockedBy ? short(item.lockedBy) : 'NULL'} and ${item.attempts})`
           : ' (it is gone)') +
         '. The conditional update matched 0 rows, so nothing is enqueued here: when two nodes try, one wins.', [item.row, host.id]);
@@ -951,7 +951,7 @@ function stopHost(id, crashed) {
 
   const memory = Object.values(host.subs).flatMap(queue => queue.waiting.concat(queue.running));
   const lost = memory.filter(delivery => !delivery.durable).length;
-  const reserved = state.db.queue.filter(row => row.lockedBy === host.node);
+  const claimed = state.db.queue.filter(row => row.lockedBy === host.node);
 
   host.status = crashed ? 'crashed' : 'stopped';
   for (const queue of Object.values(host.subs)) { queue.waiting = []; queue.running = []; }
@@ -962,21 +962,21 @@ function stopHost(id, crashed) {
 
   if (crashed) {
     record('host', `${label(host)} crashed`,
-      `Its memory is gone and it wrote nothing on the way out.${lostText} ${plural(reserved.length, 'EventQueue row')} still ` +
-      `${reserved.length === 1 ? 'says' : 'say'} LockedBy ${label(host)}, so no other node touches ${reserved.length === 1 ? 'it' : 'them'} ` +
-      'until a dead host check sees that the heartbeat in Nodes is older than {NT}.', reserved.map(row => row.id).concat(host.id));
+      `Its memory is gone and it wrote nothing on the way out.${lostText} ${plural(claimed.length, 'BaseFx_Deliveries row')} still ` +
+      `${claimed.length === 1 ? 'says' : 'say'} LockedBy ${label(host)}, so no other node touches ${claimed.length === 1 ? 'it' : 'them'} ` +
+      'until a dead node check sees that the heartbeat in BaseFx_Nodes is older than {NT}.', claimed.map(row => row.id).concat(host.id));
   } else if (!host.db) {
     record('host', `${label(host)} shut down, no connection`,
-      `A graceful stop tries to release the rows of the node and remove it from Nodes, but that needs the database. It logs a warning and stops. ` +
-      `${plural(reserved.length, 'row')} stay reserved until a dead host check finds its heartbeat older than {NT}.${lostText}`,
-      reserved.map(row => row.id).concat(host.id));
+      `A graceful stop tries to release the rows of the node and remove it from BaseFx_Nodes, but that needs the database. It logs a warning and stops. ` +
+      `${plural(claimed.length, 'row')} stay claimed until a dead node check finds its heartbeat older than {NT}.${lostText}`,
+      claimed.map(row => row.id).concat(host.id));
   } else {
-    for (const row of reserved) { row.lockedBy = null; row.updatedAt = state.now; }
+    for (const row of claimed) { row.lockedBy = null; row.updatedAt = state.now; }
     state.db.nodes = state.db.nodes.filter(node => node.id !== host.node);
     record('host', `${label(host)} shut down`,
-      `A graceful stop cancels the running handlers, then releases the rows of the node (${reserved.length} here, LockedBy is NULL again) ` +
-      `and removes it from Nodes. Another node takes the rows at its next unclaimed check, without waiting for a timeout.${lostText}`,
-      reserved.map(row => row.id).concat(host.id));
+      `A graceful stop cancels the running handlers, then releases the rows of the node (${claimed.length} here, LockedBy is NULL again) ` +
+      `and removes it from BaseFx_Nodes. Another node takes the rows at its next unclaimed check, without waiting for a timeout.${lostText}`,
+      claimed.map(row => row.id).concat(host.id));
   }
 }
 
@@ -997,9 +997,9 @@ function recoverHost(id) {
   record('host', `${label(host)} recovered`,
     `The process started again and got a new node id, ${label(host)}, with empty queues. ` + (crashed
       ? `It does not know it was ${short(old)}. ` + (stuck
-        ? `${plural(stuck, 'row')} still reserved under the old id ${stuck === 1 ? 'waits' : 'wait'} until a dead host check ` +
+        ? `${plural(stuck, 'row')} still claimed under the old id ${stuck === 1 ? 'waits' : 'wait'} until a dead node check ` +
           '(its own or that of another node) finds the old heartbeat older than {NT}, and an unclaimed check then takes them.'
-        : 'No rows are reserved under the old id; its Nodes row is removed by the next dead host check that finds it older than {NT}.')
+        : 'No rows are claimed under the old id; its BaseFx_Nodes row is removed by the next dead node check that finds it older than {NT}.')
       : 'Its rows were already released when it shut down, so nothing is waiting for it.'), [host.id]);
 }
 
@@ -1017,7 +1017,7 @@ function retryDeadLetter(id) {
     fails: byRate ? 0 : choice, timed: byRate });
   delete deadPlan[letter.id];
   record('publish', `Dead letter #${letter.evt} retried`,
-    'The row moved back from DeadLetters to EventQueue with Attempts 0 and no owner. The next unclaimed check of any node picks it up. ' +
+    'The row moved back from BaseFx_DeadLetters to BaseFx_Deliveries with Attempts 0 and LockedBy NULL. The next unclaimed check of any node picks it up. ' +
     (byRate ? `Every run rolls against the failure rate of ${letter.sub}, now ${auto.rates[letter.sub]}%.`
       : `In this simulation the handler now does exactly what you picked: ${FAIL_OPTIONS.find(([value]) => value === choice)[1]}.`), [letter.id]);
 }
@@ -1212,7 +1212,7 @@ function act(action, data) {
     if (action === 'addhost' && state.hosts.length < MAX_HOSTS) {
       const host = startHost();
       record('host', `${label(host)} started`,
-        `${label(host)} wrote its row to Nodes and started its timers. It only receives events that are published on it, plus the rows its checks find in EventQueue.`, [host.id]);
+        `${label(host)} wrote its row to BaseFx_Nodes and started its timers. It only receives deliveries of events that are published on it, plus the rows its checks find in BaseFx_Deliveries.`, [host.id]);
     }
     if (action === 'remove') { state.hosts = state.hosts.filter(host => host.id !== data.host || host.status === 'running'); }
   }
@@ -1294,7 +1294,7 @@ function renderDb(V, touch) {
 
   // Soonest first: rows without NotBefore are due now, the rest follow in the order they become due.
   const queued = [...V.db.queue].sort((a, b) => (a.notBefore || 0) - (b.notBefore || 0));
-  // Due is when a row could have been picked up: its NotBefore, or for a row nobody has reserved the moment it was released.
+  // Due is when a row could have been picked up: its NotBefore, or for a row nobody has claimed the moment it was released.
   const dueOf = row => (row.notBefore !== null ? row.notBefore : (row.lockedBy === null ? row.updatedAt : ''));
   sync(el('rows-queue'), queued.map(row => ({ key: row.id, cls: cls(row.id), data: { due: dueOf(row) },
     html: `<span>${chip(row)}</span><span>${row.sub}</span><span>${row.attempts}</span>` +
@@ -1324,12 +1324,12 @@ function hostSkeleton(host) {
     `<span class="track"><i data-timer="${timer.key}"></i></span><span class="left" data-timer-left="${timer.key}"></span></div>`).join('');
 
   const head = '<div class="lanehead"><span>Subscription</span><span>Waiting</span><span title="Workers busy out of the workers this subscription has, then what they are running">Running</span></div>';
-  const section = (key, title, hint, content) => `<button class="cap" data-act="collapse" data-section="${key}" title="Collapse or expand this section on every host">` +
+  const section = (key, title, hint, content) => `<button class="cap" data-act="collapse" data-section="${key}" title="Collapse or expand this section on every node">` +
     `<span class="caret"></span>${title}${hint ? ` <small>${hint}</small>` : ''}</button><div class="sec sec-${key}">${content}</div>`;
 
   const body = section('queues', 'Queues in memory', '', head + lanes) +
     section('internal', 'Internal queues', "the package's own: not durable, 1 worker", head + internal) +
-    section('timers', 'Timers', 'each publishes the event its internal queue handles', timers);
+    section('timers', 'Timers', 'each publishes the event its subscription handles', timers);
 
   const remove = `<button class="small" data-act="remove" data-host="${host.id}">Remove</button>`;
   const buttons = running
@@ -1339,8 +1339,8 @@ function hostSkeleton(host) {
     : (host.status === 'crashed' ? `<button class="small" data-act="recover" data-host="${host.id}">Recover</button>` : '') + remove;
 
   const gone = host.status === 'crashed'
-    ? 'Crashed: memory lost, no timers. Its rows stay reserved until a node declares this node dead.'
-    : 'Shut down: its rows were released and it removed itself from Nodes. A new process would be a new node: use Add node.';
+    ? 'Crashed: memory lost, no timers. Its rows stay claimed until a node declares this node dead.'
+    : 'Shut down: its rows were released and it removed itself from BaseFx_Nodes. A new process would be a new node: use Add node.';
 
   // A host that is down keeps the same layout, hidden, so every tile has the same height.
   return `<div class="host-head"><b title="Machine name">${host.id}</b><span class="spacer"></span>` +
@@ -1404,7 +1404,7 @@ function renderHosts(V, touch) {
       const queue = host.internal[item.sub];
       const chip = (entry, running) => {
         const text = entry.row ? `#${entry.evt}` : (entry.node ? 'dead' : 'due');
-        const tip = entry.row ? `ClaimableEventFound: #${entry.evt} ${entry.name} for ${entry.target}` : (entry.node ? `DeadHostFound: ${short(entry.node)}` : item.on);
+        const tip = entry.row ? `ClaimableEventFound: #${entry.evt} ${entry.name} for ${entry.target}` : (entry.node ? `DeadNodeFound: ${short(entry.node)}` : item.on);
         return { key: entry.id, cls: 'chip ' + (entry.row ? 'e-' + entry.name : 'int'), data: { tip },
           html: running ? `<span class="fill" data-b0="${entry.startedAt}" data-b1="${entry.endsAt}"></span><span class="txt">${text}</span>` : text };
       };
@@ -1429,7 +1429,7 @@ function publishHostHtml(V) {
   const hosts = acceptingHosts(V);
   if (!hosts.some(host => host.id === publishHost)) { publishHost = hosts.length ? hosts[0].id : null; }
   if (!hosts.length) { return '<label>no node accepts requests</label>'; }
-  return `<label for="pubHost">on</label><select class="small" id="pubHost" title="Only this node gets the event in memory">${hosts.map(host =>
+  return `<label for="pubHost">on</label><select class="small" id="pubHost" title="Only this node gets the deliveries in memory">${hosts.map(host =>
     `<option value="${host.id}"${host.id === publishHost ? ' selected' : ''}>${label(host)}</option>`).join('')}</select>`;
 }
 
@@ -1451,7 +1451,7 @@ function buildConfig() {
   el('cfgOptions').innerHTML = OPTIONS.filter(option => !option.sim).map(row).join('') +
     '<div class="cfgrow"><code>NodeTimeout</code><b id="cfgNodeTimeout"></b><span></span></div>';
   el('cfgSim').innerHTML = OPTIONS.filter(option => option.sim).map(row).join('');
-  el('cfgSubs').innerHTML = '<div class="cfgsub head"><span>Handler</span><span>Takes</span><span>Max attempts</span><span title="WithWorkers(n); empty uses Concurrency">Workers</span></div>' +
+  el('cfgSubs').innerHTML = '<div class="cfgsub head"><span>Subscription</span><span>Takes</span><span>Max attempts</span><span title="WithWorkers(n); empty uses Concurrency">Workers</span></div>' +
     Object.entries(SUBS).map(([name, definition]) => `<div class="cfgsub"><span><code>${name}</code><small>${definition.event} · ${definition.durable ? 'durable' : 'not durable'}</small></span>` +
       `<span><input type="number" min="0.5" max="600" step="0.5" value="${definition.handle / SEC}" data-sub-handle="${name}" aria-label="${name} takes, in seconds"> s</span>` +
       (definition.durable ? `<span><input type="number" min="1" max="50" value="${definition.maxAttempts}" data-sub-max="${name}" aria-label="${name} max attempts"></span>`
@@ -1479,10 +1479,10 @@ function buildTimers() {
 function buildPublishPanel() {
   el('pubEvent').innerHTML = EVENTS.map(name => `<option>${name}</option>`).join('');
   el('rates').innerHTML = EVENTS.map(name => `<div class="rategroup"><span class="chip e-${name}">${name}</span>` +
-    Object.entries(SUBS).filter(([, definition]) => definition.event === name).map(([handler]) =>
-      `<label class="rate" title="Chance that a run of ${handler} throws"><span>${handler}</span>` +
-      `<input type="range" min="0" max="100" step="5" value="${auto.rates[handler]}" style="--value: ${auto.rates[handler]}" data-rate="${handler}" aria-label="${handler} fails">` +
-      `<b data-rate-label="${handler}">${auto.rates[handler]}%</b></label>`).join('') + '</div>').join('');
+    Object.entries(SUBS).filter(([, definition]) => definition.event === name).map(([sub]) =>
+      `<label class="rate" title="Chance that a run of the ${sub} handler throws"><span>${sub}</span>` +
+      `<input type="range" min="0" max="100" step="5" value="${auto.rates[sub]}" style="--value: ${auto.rates[sub]}" data-rate="${sub}" aria-label="${sub} handler fails">` +
+      `<b data-rate-label="${sub}">${auto.rates[sub]}%</b></label>`).join('') + '</div>').join('');
   el('speeds').insertAdjacentHTML('beforeend',
     SPEEDS.map(value => `<button class="small" data-act="speed" data-speed="${value}">${value}x</button>`).join(''));
 }

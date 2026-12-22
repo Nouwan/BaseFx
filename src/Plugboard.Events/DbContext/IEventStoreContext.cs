@@ -8,14 +8,14 @@ namespace Plugboard.Events;
 /// </summary>
 public interface IEventStoreContext : IAsyncDisposable
 {
-    /// <summary>The queued events that failed for the last time.</summary>
+    /// <summary>The deliveries that failed for the last time.</summary>
     DbSet<DeadLetter> DeadLetters { get; }
 
-    /// <summary>The hosts running subscriptions and their last heartbeat.</summary>
-    DbSet<QueueNode> QueueNodes { get; }
+    /// <summary>The nodes running subscriptions and their last heartbeat.</summary>
+    DbSet<EventNode> Nodes { get; }
 
-    /// <summary>The events waiting to be handled, one per subscription.</summary>
-    DbSet<EventDelivery> EventQueue { get; }
+    /// <summary>The deliveries that are not finished, one per event and durable subscription.</summary>
+    DbSet<EventDelivery> Deliveries { get; }
 
     /// <summary>Saves the tracked changes; every <see cref="DbContext"/> already has it.</summary>
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);

@@ -89,7 +89,7 @@ These cases do not work as you might expect:
 
 | Case                                                            | What happens                                                                           |
 |-----------------------------------------------------------------|----------------------------------------------------------------------------------------|
-| `UseTransaction` with a transaction that is committed elsewhere | Durable events are handled an hour or more later, events that are not durable are lost |
+| `UseTransaction` with a transaction that is committed elsewhere | Durable deliveries are handled an hour or more later, the others are lost              |
 | `TransactionScope`                                              | Handlers start right after `SaveChanges`, even when the scope is rolled back later     |
 | `RollbackToSavepoint` after a successful save                   | The handlers still run when the transaction commits                                    |
 
@@ -116,41 +116,41 @@ await outer.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
 
 ## Subscriptions
 
-The name is the key of the subscription, so it must be unique. Changing the name does not update events that are already
-in the queue or the dead letter table: they stay there under the old name and are not handled.
+The name is the key of the subscription, so it must be unique. Changing the name does not update deliveries that are
+already in the `BaseFx_Deliveries` or `BaseFx_DeadLetters` table: they stay there under the old name and are not handled.
 
-Each subscription has its own queue and workers, so an event with three subscriptions is delivered three times. Retries
-and dead letters are handled per delivery: when one handler fails, only that handler is retried. The order in which
-subscriptions and events are handled is not guaranteed.
+Each subscription has its own queue and workers, so an event with three subscriptions gets three deliveries. Retries
+and dead letters are per delivery: when one handler fails, only that delivery is retried. The order in which deliveries
+are handled is not guaranteed.
 
 An event only reaches the subscriptions that are registered **on the node that publishes it**, so register the same
-subscriptions on every node that shares the database. Any of those nodes can run a durable handler.
+subscriptions on every node that shares the database. Any of those nodes can handle a durable delivery.
 
 ### Durable: at least once
 
-By default all subscriptions are durable. The event stays in your database until its handler succeeds.
+By default all subscriptions are durable. The delivery stays in your database until the handler succeeds.
 
-- A handler that throws or runs longer than `MaxDuration` is retried after 1, 2, 5 and 10 minutes, and then after 15, 30
-  and 60 minutes if you raise `MaxAttempts`. After the last attempt the event becomes a dead letter.
+- When the handler throws or runs longer than `MaxDuration`, the delivery is retried after 1, 2, 5 and 10 minutes,
+  and then after 15, 30 and 60 minutes if you raise `MaxAttempts`. After the last attempt the delivery becomes a dead letter.
 - Retries can start later than that: a node looks for them every 30 seconds and picks up 10 at a time.
-- When a node stops or crashes, another node takes over its events. A takeover counts as an attempt.
+- When a node stops or crashes, another node takes over its deliveries. A takeover counts as an attempt.
 - `MaxDuration` cancels the `CancellationToken`. Pass it on, because a handler that ignores it keeps running.
 
-**The same event can be handled more than once**, for example when a node crashes just after its handler finished. Make
+**The same delivery can be handled more than once**, for example when a node crashes just after its handler finished. Make
 your handlers idempotent; `SubscriptionContext.EventId` stays the same on every attempt.
 
 ### Not durable: at most once
 
-`.NotDurable()` keeps the event in the memory of the node that published it. The handler runs once, without retries. The
-event is lost when:
+`.NotDurable()` keeps the delivery in the memory of the node that published the event. The handler runs
+once, without retries. The delivery is lost when:
 
 - the handler fails (a warning is logged);
 - the node stops or crashes first;
-- 10,000 events are already waiting for that subscription.
+- 10,000 deliveries are already waiting for that subscription.
 
 ### Dead letters
 
-Query `DeadLetters` to see what failed and why. Retrying one gives it a fresh set of attempts:
+Query `DeadLetters` (table `BaseFx_DeadLetters`) to see what failed and why. Retrying one gives it a fresh set of attempts:
 
 ```csharp
 DeadLetter deadLetter = await context.DeadLetters.FirstAsync(letter => letter.Subscription == "send-confirmation", ct);
@@ -165,15 +165,15 @@ builder.Services.AddPlugboardEvents<ShopContext>(options => options.Concurrency 
 
 | Option                   | Default    | Meaning                                                                     |
 |--------------------------|------------|-----------------------------------------------------------------------------|
-| `Concurrency`            | 2          | How many events each subscription handles at the same time on a node        |
+| `Concurrency`            | 2          | How many deliveries each subscription handles at the same time on a node    |
 | `HeartbeatInterval`      | 10 seconds | How often a node reports it is alive; it counts as dead after six intervals |
-| `DeadHostCheckInterval`  | 30 seconds | How often a node looks for dead nodes                                       |
+| `DeadNodeCheckInterval`  | 30 seconds | How often a node looks for dead nodes                                       |
 | `PostponedCheckInterval` | 30 seconds | How often a node looks for retries that are due                             |
-| `UnclaimedCheckInterval` | 30 seconds | How often a node looks for events to take over                              |
-| `StaleCheckInterval`     | 10 minutes | How often a node looks for its own events that got stuck                    |
-| `StaleDeliveryTimeout`   | 1 hour     | How long an event can go without progress before it counts as stuck         |
+| `UnclaimedCheckInterval` | 30 seconds | How often a node looks for deliveries to take over                          |
+| `StaleCheckInterval`     | 10 minutes | How often a node looks for its own deliveries that got stuck                |
+| `StaleDeliveryTimeout`   | 1 hour     | How long a delivery can go without progress before it counts as stuck       |
 
 ## Working on Plugboard?
 
 These flow charts show what happens inside: [publishing](event-flow.md), [handling](channel-flow.md),
-[durability](durability-flow.md) and [nodes](host-flow.md).
+[durability](durability-flow.md) and [nodes](node-flow.md).

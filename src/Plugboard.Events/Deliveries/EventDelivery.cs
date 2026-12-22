@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 namespace Plugboard.Events;
 
 /// <summary>
-/// An event queued for one subscription
+/// One event for one subscription
 /// </summary>
 [EntityTypeConfiguration(typeof(EventDeliveryConfiguration))]
 public sealed class EventDelivery
@@ -69,7 +69,7 @@ internal sealed class EventDeliveryConfiguration : IEntityTypeConfiguration<Even
 {
     public void Configure(EntityTypeBuilder<EventDelivery> builder)
     {
-        builder.ToTable(EventTables.EventQueue);
+        builder.ToTable(EventTables.Deliveries);
         builder.HasKey(item => item.Id);
         builder.Property(item => item.Id).ValueGeneratedOnAdd();
         builder.Property(item => item.Name).HasMaxLength(200);

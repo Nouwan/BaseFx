@@ -35,7 +35,7 @@ internal sealed partial class DurabilityService(
     private Task[] StartTimers(CancellationToken stoppingToken) =>
     [
         PublishOnEveryTickAsync(new HeartbeatDue(), _options.HeartbeatInterval, stoppingToken),
-        PublishOnEveryTickAsync(new DeadHostCheckDue(), Jittered(_options.DeadHostCheckInterval), stoppingToken),
+        PublishOnEveryTickAsync(new DeadNodeCheckDue(), Jittered(_options.DeadNodeCheckInterval), stoppingToken),
         PublishOnEveryTickAsync(new PostponedCheckDue(), Jittered(_options.PostponedCheckInterval), stoppingToken),
         PublishOnEveryTickAsync(new StaleCheckDue(), Jittered(_options.StaleCheckInterval), stoppingToken),
         PublishOnEveryTickAsync(new UnclaimedCheckDue(), Jittered(_options.UnclaimedCheckInterval), stoppingToken),
@@ -79,6 +79,6 @@ internal sealed partial class DurabilityService(
         }
     }
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "The queued events of this node could not be released on shutdown, other nodes take them over after the node timeout")]
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The deliveries of this node could not be released on shutdown, other nodes take them over after the node timeout")]
     private partial void LogReleaseFailed(Exception exception);
 }
