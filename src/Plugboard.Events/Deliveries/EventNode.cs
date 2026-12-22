@@ -4,9 +4,9 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace Plugboard.Events;
 
-/// <summary>A host running subscriptions</summary>
-[EntityTypeConfiguration(typeof(QueueNodeConfiguration))]
-public sealed class QueueNode
+/// <summary>A node running subscriptions</summary>
+[EntityTypeConfiguration(typeof(EventNodeConfiguration))]
+public sealed class EventNode
 {
     public NodeId Id { get; internal init; }
     public DateTimeOffset LastSeen { get; internal init; }
@@ -31,9 +31,9 @@ public readonly record struct NodeId
     internal static NodeId Create() => new($"{Environment.MachineName}_{Guid.CreateVersion7():N}");
 }
 
-internal sealed class QueueNodeConfiguration : IEntityTypeConfiguration<QueueNode>
+internal sealed class EventNodeConfiguration : IEntityTypeConfiguration<EventNode>
 {
-    public void Configure(EntityTypeBuilder<QueueNode> builder)
+    public void Configure(EntityTypeBuilder<EventNode> builder)
     {
         builder.ToTable(EventTables.Nodes);
         builder.HasKey(node => node.Id);

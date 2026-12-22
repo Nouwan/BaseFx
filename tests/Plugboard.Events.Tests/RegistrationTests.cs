@@ -66,7 +66,7 @@ internal sealed class RegistrationTests
     }
 
     [Test]
-    public void AddPublishingContext_WhenContextHasNoEventQueue_ShouldAddEventDeliveryToModel()
+    public void AddPublishingContext_WhenContextHasNoDeliveries_ShouldAddEventDeliveryToModel()
     {
         // Arrange
         using ServiceProvider services = new ServiceCollection()

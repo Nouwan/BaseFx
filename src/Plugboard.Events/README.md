@@ -1,6 +1,6 @@
 # Plugboard.Events
 
-Plugboard events allows you to publish and subscribe one or more handlers to any object marked with the `[Event(some-event-name.v1)]` attribute. Events are persisted to the database and handled in a queue
+Plugboard events allows you to publish and subscribe one or more handlers to any object marked with the `[Event(some-event-name.v1)]` attribute. Deliveries are persisted to the database and handled in a queue
 
 ## Requirements
 
@@ -27,9 +27,9 @@ public sealed class ShopContext(DbContextOptions<ShopContext> options)
 {
     public DbSet<Order> Orders => Set<Order>();
 
-    public DbSet<EventDelivery> EventQueue => Set<EventDelivery>();
+    public DbSet<EventDelivery> Deliveries => Set<EventDelivery>();
     public DbSet<DeadLetter> DeadLetters => Set<DeadLetter>();
-    public DbSet<QueueNode> QueueNodes => Set<QueueNode>();
+    public DbSet<EventNode> Nodes => Set<EventNode>();
 }
 ```
 
@@ -55,12 +55,12 @@ there. A library can offer its own registration as a [module](https://github.com
 public sealed record OrderPlaced(int OrderId);
 ```
 
-The name is what is stored, so keep it unique and do not change it while events are still queued.
+The name is what is stored, so keep it unique and do not change it while there are deliveries or dead letters of the event.
 
 ## Publish
 
-Give the entity an `EventOutbox` and publish on it. The event is stored when the context saves, together with the
-entity.
+Give the entity an `EventOutbox` and publish on it. The deliveries are stored when the context saves, together
+with the entity.
 
 ```csharp
 public sealed class Order : IHaveEventOutbox
@@ -80,7 +80,7 @@ public sealed class Order : IHaveEventOutbox
 
 ```csharp
 context.Orders.Add(Order.Place(1));
-await context.SaveChangesAsync(ct); // stores the order and its events together, then hands them to the handlers
+await context.SaveChangesAsync(ct); // stores the order and the deliveries together, then queues the deliveries
 ```
 
 Inside a transaction of your own the handlers start after the commit. No entity at hand? Inject `EventPublisher` and
@@ -89,7 +89,7 @@ call `PublishAsync`. Both have rules worth knowing: see [publishing](https://git
 ## Subscribe
 
 Subscriptions are made in a `static void` method marked with `[Subscribe]`. Every subscription has a unique name and
-gets the event independently of the others.
+gets its own delivery of the event, independent of the others.
 
 ```csharp
 public static class OrderSubscriptions
@@ -115,19 +115,19 @@ A handler returns `Task` and takes the event first. After that it can take a `Su
 |----------------------------|------------------------------------|------------------------------------------------------------|
 | `.WithMaxDuration(time)`   | 30 seconds                         | The handler's `CancellationToken` is cancelled after this  |
 | `.WithMaxAttempts(count)`  | 5                                  | Durable only: dead-lettered after this many attempts       |
-| `.WithWorkers(count)`      | `PlugboardEventsOptions.Concurrency` | How many events of this subscription run at the same time |
-| `.NotDurable()`            | durable                            | Keep the events in memory only                             |
+| `.WithWorkers(count)`      | `PlugboardEventsOptions.Concurrency` | How many deliveries are handled at the same time          |
+| `.NotDurable()`            | durable                            | Keep the deliveries in memory only                         |
 
 ## Delivery
 
-A subscription is **durable** unless you say otherwise: the event stays in the database until its handler succeeded.
-A failed attempt is retried with a growing delay, and after `MaxAttempts` the event moves to the `DeadLetters` table.
-When a node stops or crashes another node takes over its events.
+A subscription is **durable** unless you say otherwise: the delivery stays in the database until the handler succeeded.
+A failed attempt is retried with a growing delay, and after `MaxAttempts` the delivery moves to the `BaseFx_DeadLetters` table.
+When a node stops or crashes another node takes over its deliveries.
 
-**A handler can run more than once for the same event, so make handlers idempotent.** `SubscriptionContext.EventId`
-is the same on every attempt. Events are not delivered in order.
+**A handler can run more than once for the same delivery, so make handlers idempotent.** `SubscriptionContext.EventId`
+is the same on every attempt. Deliveries are not handled in order.
 
-`.NotDurable()` keeps the event in memory only: the handler runs at most once and the event is lost when the node
+`.NotDurable()` keeps the delivery in memory only: the handler runs at most once and the delivery is lost when the node
 stops first. Use it for work that may be skipped, such as refreshing a cache.
 
 The exact rules are in the [reference](https://github.com/Nouwan/Plugboard/blob/main/docs/events-reference.md#subscriptions).

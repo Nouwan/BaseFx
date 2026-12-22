@@ -18,7 +18,7 @@ public sealed class EventPublisher
     {
         _router.ClaimWhatFits(stored, now);
         await using IEventStoreContext context = _createContext();
-        context.EventQueue.AddRange(stored);
+        context.Deliveries.AddRange(stored);
         await context.SaveChangesAsync(ct).ConfigureAwait(false);
     }
 

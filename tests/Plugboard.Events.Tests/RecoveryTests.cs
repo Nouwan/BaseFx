@@ -18,7 +18,7 @@ internal sealed class RecoveryTests<TDatabase> : DatabaseTests<TDatabase>
 
     private static bool AllReleased(IReadOnlyList<EventDelivery> queue) => queue.All(IsReleased);
 
-    private static bool HasOne(IReadOnlyList<QueueNode> nodes) => nodes.Count == 1;
+    private static bool HasOne(IReadOnlyList<EventNode> nodes) => nodes.Count == 1;
 
     private static bool AnyReleased(IReadOnlyList<EventDelivery> queue) => queue.Any(IsReleased);
 
@@ -59,7 +59,7 @@ internal sealed class RecoveryTests<TDatabase> : DatabaseTests<TDatabase>
     }
 
     [Test]
-    public async Task DeadHostCheck_WithCrashedNode_ShouldReleaseItsDeliveries()
+    public async Task DeadNodeCheck_WithCrashedNode_ShouldReleaseItsDeliveries()
     {
         // Arrange
         var handled = new Handled<OrderPlaced>();
@@ -71,7 +71,7 @@ internal sealed class RecoveryTests<TDatabase> : DatabaseTests<TDatabase>
         await using Node survivor = await StartNodeAsync(events => events.Subscribe(Confirmation, handled.RecordAsync));
 
         // Act
-        await survivor.PublishAsync(new DeadHostCheckDue());
+        await survivor.PublishAsync(new DeadNodeCheckDue());
 
         // Assert
         IReadOnlyList<EventDelivery> queue = await Eventually.ReadAsync(survivor.QueueAsync, AllReleased);
@@ -79,7 +79,7 @@ internal sealed class RecoveryTests<TDatabase> : DatabaseTests<TDatabase>
     }
 
     [Test]
-    public async Task DeadHostCheck_WithCrashedAndAliveNode_ShouldKeepDeliveriesOfAliveNode()
+    public async Task DeadNodeCheck_WithCrashedAndAliveNode_ShouldKeepDeliveriesOfAliveNode()
     {
         // Arrange
         var handled = new Handled<OrderPlaced>();
@@ -94,7 +94,7 @@ internal sealed class RecoveryTests<TDatabase> : DatabaseTests<TDatabase>
         Clock.Advance(OneSecond);
 
         // Act
-        await alive.PublishAsync(new DeadHostCheckDue());
+        await alive.PublishAsync(new DeadNodeCheckDue());
 
         // Assert
         IReadOnlyList<EventDelivery> queue = await Eventually.ReadAsync(alive.QueueAsync, AnyReleased);
@@ -129,7 +129,7 @@ internal sealed class RecoveryTests<TDatabase> : DatabaseTests<TDatabase>
         await node.PublishAsync(new HeartbeatDue());
 
         // Assert
-        IReadOnlyList<QueueNode> nodes = await Eventually.ReadAsync(node.NodesAsync, HasOne);
+        IReadOnlyList<EventNode> nodes = await Eventually.ReadAsync(node.NodesAsync, HasOne);
         Assert.That(nodes.Single().Id, Is.EqualTo(node.Id));
     }
 

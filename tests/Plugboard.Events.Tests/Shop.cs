@@ -7,11 +7,11 @@ internal sealed class ShopContext(DbContextOptions<ShopContext> options) : DbCon
 {
     public DbSet<Order> Orders => Set<Order>();
 
-    public DbSet<EventDelivery> EventQueue => Set<EventDelivery>();
+    public DbSet<EventDelivery> Deliveries => Set<EventDelivery>();
 
     public DbSet<DeadLetter> DeadLetters => Set<DeadLetter>();
 
-    public DbSet<QueueNode> QueueNodes => Set<QueueNode>();
+    public DbSet<EventNode> Nodes => Set<EventNode>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder) =>
         modelBuilder.Entity<Order>().Property(order => order.Id).ValueGeneratedNever();

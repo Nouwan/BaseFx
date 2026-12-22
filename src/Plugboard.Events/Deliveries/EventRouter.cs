@@ -24,7 +24,7 @@ internal sealed class EventRouter
         if (duplicates.FirstOrDefault() is { } duplicate)
         {
             throw new InvalidOperationException(
-                $"Subscription '{duplicate}' is registered more than once on this host; names are the key of a queued event and must be unique across modules.");
+                $"Subscription '{duplicate}' is registered more than once on this node; names are the key of a delivery and must be unique across modules.");
         }
     }
 

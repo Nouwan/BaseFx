@@ -22,7 +22,7 @@ internal static class StaleCheck
         NodeId node = router.Node;
         await using IEventStoreContext context = createContext();
 
-        List<EventDelivery> found = await context.EventQueue
+        List<EventDelivery> found = await context.Deliveries
             .AsNoTracking()
             .Where(delivery => (delivery.LockedBy == node) && (delivery.NotBefore == null) && (delivery.UpdatedAt < staleBefore))
             .OrderBy(delivery => delivery.UpdatedAt)
@@ -38,9 +38,9 @@ internal static class StaleCheck
         DateTimeOffset now = time.GetUtcNow();
         NodeId? nobody = null;
         await using IEventStoreContext context = createContext();
-        IQueryable<QueueNode> nodes = context.QueueNodes;
+        IQueryable<EventNode> nodes = context.Nodes;
 
-        await context.EventQueue
+        await context.Deliveries
             .Where(delivery => (delivery.LockedBy != null) && !nodes.Any(node => node.Id == delivery.LockedBy))
             .ExecuteUpdateAsync(setters => setters
                 .SetProperty(delivery => delivery.LockedBy, nobody)

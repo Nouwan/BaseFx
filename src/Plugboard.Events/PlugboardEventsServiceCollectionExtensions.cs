@@ -44,7 +44,7 @@ public static class PlugboardEventsServiceCollectionExtensions
         services.AddOptions<PlugboardEventsOptions>()
             .Validate(static options => options.HeartbeatInterval > TimeSpan.Zero, "HeartbeatInterval must be positive.")
             .Validate(static options => options.PostponedCheckInterval > TimeSpan.Zero, "PostponedCheckInterval must be positive.")
-            .Validate(static options => options.DeadHostCheckInterval > TimeSpan.Zero, "DeadHostCheckInterval must be positive.")
+            .Validate(static options => options.DeadNodeCheckInterval > TimeSpan.Zero, "DeadNodeCheckInterval must be positive.")
             .Validate(static options => options.StaleCheckInterval > TimeSpan.Zero, "StaleCheckInterval must be positive.")
             .Validate(static options => options.UnclaimedCheckInterval > TimeSpan.Zero, "UnclaimedCheckInterval must be positive.")
             .Validate(static options => options.StaleDeliveryTimeout > TimeSpan.Zero, "StaleEventTimeout must be positive.")
