@@ -1,0 +1,26 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/BaseFx/BaseFx.csproj" />
+    <Project Path="src/BaseFx.CodeAnalysis/BaseFx.CodeAnalysis.csproj" />
+    <Project Path="src/BaseFx.Endpoints/BaseFx.Endpoints.csproj" />
+    <Project Path="src/BaseFx.Endpoints.Generator/BaseFx.Endpoints.Generator.csproj" />
+    <Project Path="src/BaseFx.Events/BaseFx.Events.csproj" />
+    <Project Path="src/BaseFx.Events.Generator/BaseFx.Events.Generator.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/BaseFx.Tests/BaseFx.Tests.csproj" />
+    <Project Path="tests/BaseFx.CodeAnalysis.Tests/BaseFx.CodeAnalysis.Tests.csproj" />
+    <Project Path="tests/BaseFx.Endpoints.Tests/BaseFx.Endpoints.Tests.csproj" />
+    <Project Path="tests/BaseFx.Events.Tests/BaseFx.Events.Tests.csproj" />
+    <Project Path="tests/BaseFx.Events.Tests.ReferencedModule/BaseFx.Events.Tests.ReferencedModule.csproj" />
+  </Folder>
+  <Folder Name="/Solution Items/">
+    <File Path=".editorconfig" />
+    <File Path=".gitignore" />
+    <File Path="Directory.Build.props" />
+    <File Path="Directory.Packages.props" />
+    <File Path="global.json" />
+    <File Path="nuget.config" />
+    <File Path="README.md" />
+  </Folder>
+</Solution>
