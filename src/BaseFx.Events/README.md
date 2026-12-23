@@ -14,7 +14,7 @@ dotnet add package BaseFx.Events
 ```
 
 Add the package to **every project that subscribes**, not only to the application. Without it the handlers of that
-project silently never run ([why](https://github.com/Nouwan/Plugboard/blob/main/docs/events-reference.md#install)).
+project silently never run ([why](https://github.com/Nouwan/BaseFx/blob/main/docs/events-reference.md#install)).
 
 ## Setup
 
@@ -46,7 +46,7 @@ builder.Services
 ```
 
 `AddEvents()` is generated for your project. It registers the publishing contexts and `[Subscribe]` methods it finds
-there. A library can offer its own registration as a [module](https://github.com/Nouwan/Plugboard/blob/main/docs/events-reference.md#modules).
+there. A library can offer its own registration as a [module](https://github.com/Nouwan/BaseFx/blob/main/docs/events-reference.md#modules).
 
 ## Define an event
 
@@ -84,7 +84,7 @@ await context.SaveChangesAsync(ct); // stores the order and the deliveries toget
 ```
 
 Inside a transaction of your own the handlers start after the commit. No entity at hand? Inject `EventPublisher` and
-call `PublishAsync`. Both have rules worth knowing: see [publishing](https://github.com/Nouwan/Plugboard/blob/main/docs/events-reference.md#publishing).
+call `PublishAsync`. Both have rules worth knowing: see [publishing](https://github.com/Nouwan/BaseFx/blob/main/docs/events-reference.md#publishing).
 
 ## Subscribe
 
@@ -130,7 +130,7 @@ is the same on every attempt. Deliveries are not handled in order.
 `.NotDurable()` keeps the delivery in memory only: the handler runs at most once and the delivery is lost when the node
 stops first. Use it for work that may be skipped, such as refreshing a cache.
 
-The exact rules are in the [reference](https://github.com/Nouwan/Plugboard/blob/main/docs/events-reference.md#subscriptions).
+The exact rules are in the [reference](https://github.com/Nouwan/BaseFx/blob/main/docs/events-reference.md#subscriptions).
 
 ## Diagnostics
 
@@ -143,6 +143,6 @@ The exact rules are in the [reference](https://github.com/Nouwan/Plugboard/blob/
 
 ## More
 
-- [Reference](https://github.com/Nouwan/Plugboard/blob/main/docs/events-reference.md): modules, transactions, retries, dead letters, options and flow charts
-- [Interactive explainer](https://github.com/Nouwan/Plugboard/blob/main/docs/event-flow-explainer.html): publish events, crash nodes and watch the tables and queues
+- [Reference](https://github.com/Nouwan/BaseFx/blob/main/docs/events-reference.md): modules, transactions, retries, dead letters, options and flow charts
+- [Interactive explainer](https://github.com/Nouwan/BaseFx/blob/main/docs/event-flow-explainer.html): publish events, crash nodes and watch the tables and queues
   react
