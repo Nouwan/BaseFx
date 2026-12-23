@@ -1,17 +1,17 @@
-# Plugboard.Events reference
+# BaseFx.Events reference
 
-Limits, advanced use and options. Read the [Plugboard.Events readme](../src/Plugboard.Events/README.md) first.
+Limits, advanced use and options. Read the [BaseFx.Events readme](../src/BaseFx.Events/README.md) first.
 
 ## Install
 
-Add the package to **every project that subscribes**, also when it already gets Plugboard.Events through a project
+Add the package to **every project that subscribes**, also when it already gets BaseFx.Events through a project
 reference. The package generates code for your project, and NuGet
 [does not pass that part on](https://learn.microsoft.com/nuget/consume-packages/package-references-in-project-files#controlling-dependency-assets)
 to projects that reference yours. If you forget it the project still compiles, but its handlers never run.
 
 ## Setup
 
-- Call `AddPlugboardEvents<TContext>()` once per application. `TContext` is the context that owns the event tables:
+- Call `AddBaseFxEvents<TContext>()` once per application. `TContext` is the context that owns the event tables:
   it implements `IEventStoreContext` and its migrations create them.
 - Register that context with `AddDbContextFactory`.
 - `AddEvents()` registers every `[PublishingContext]` and `[Subscribe]` method in the project that calls it.
@@ -21,15 +21,15 @@ to projects that reference yours. If you forget it the project still compiles, b
 Mark a library as a module to register its events from another project:
 
 ```csharp
-[assembly: PlugboardModule]            // Acme.Warehouse gets AddWarehouseEvents()
-[assembly: PlugboardModule("Stock")]   // or pick the name: AddStockEvents()
+[assembly: BaseFxModule]            // Acme.Warehouse gets AddWarehouseEvents()
+[assembly: BaseFxModule("Stock")]   // or pick the name: AddStockEvents()
 ```
 
 Then add modules one by one:
 
 ```csharp
 builder.Services
-    .AddPlugboardEvents<ShopContext>()
+    .AddBaseFxEvents<ShopContext>()
     .AddEvents()             // this project
     .AddWarehouseEvents();   // one module
 ```
@@ -38,7 +38,7 @@ Or all at once. Referenced projects that are not marked as a module are skipped:
 
 ```csharp
 builder.Services
-    .AddPlugboardEvents<ShopContext>()
+    .AddBaseFxEvents<ShopContext>()
     .AddEventModules();      // this project and every referenced module
 ```
 
@@ -160,7 +160,7 @@ await context.RetryDeadLetterAsync(deadLetter, ct);
 ## Options
 
 ```csharp
-builder.Services.AddPlugboardEvents<ShopContext>(options => options.Concurrency = 4);
+builder.Services.AddBaseFxEvents<ShopContext>(options => options.Concurrency = 4);
 ```
 
 | Option                   | Default    | Meaning                                                                     |
@@ -173,7 +173,7 @@ builder.Services.AddPlugboardEvents<ShopContext>(options => options.Concurrency 
 | `StaleCheckInterval`     | 10 minutes | How often a node looks for its own deliveries that got stuck                |
 | `StaleDeliveryTimeout`   | 1 hour     | How long a delivery can go without progress before it counts as stuck       |
 
-## Working on Plugboard?
+## Working on BaseFx?
 
 These flow charts show what happens inside: [publishing](event-flow.md), [handling](channel-flow.md),
 [durability](durability-flow.md) and [nodes](node-flow.md).

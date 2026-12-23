@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <RootNamespace>BaseFx.Endpoints</RootNamespace>
+        <PackageId>BaseFx.Endpoints</PackageId>
+        <Description>Source-generated endpoint registration for ASP.NET Core minimal APIs</Description>
+        <PackageTags>aspnetcore;minimal-api;endpoints;source-generator;analyzer</PackageTags>
+        <IsPackable>true</IsPackable>
+        <GenerateDocumentationFile>true</GenerateDocumentationFile>
+        <DevelopmentDependency>false</DevelopmentDependency>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <FrameworkReference Include="Microsoft.AspNetCore.App" />
+
+        <!-- Build ordering only; the generator + analyzer assembly and the BaseFx.CodeAnalysis assembly it uses ship inside this package under analyzers/dotnet/cs. -->
+        <ProjectReference Include="..\BaseFx.Endpoints.Generator\BaseFx.Endpoints.Generator.csproj"
+                          ReferenceOutputAssembly="false" PrivateAssets="all" />
+        <None Include="..\BaseFx.Endpoints.Generator\bin\$(Configuration)\netstandard2.0\BaseFx.Endpoints.Generator.dll"
+              Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
+        <None Include="..\BaseFx.CodeAnalysis\bin\$(Configuration)\netstandard2.0\BaseFx.CodeAnalysis.dll" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
+        <None Include="README.md" Pack="true" PackagePath="\" />
+    </ItemGroup>
+
+</Project>
