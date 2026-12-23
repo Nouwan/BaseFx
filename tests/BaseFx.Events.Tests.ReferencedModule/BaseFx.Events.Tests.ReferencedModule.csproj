@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <!-- Used only by RegistrationTests: a referenced assembly marked with [BaseFxModule], to test registration across assemblies. -->
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <RootNamespace>BaseFx.Events.Tests.ReferencedModule</RootNamespace>
+        <IsPackable>false</IsPackable>
+        <InterceptorsNamespaces>$(InterceptorsNamespaces);BaseFx.Events.Generated</InterceptorsNamespaces>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\..\src\BaseFx.Events\BaseFx.Events.csproj" />
+        <ProjectReference Include="..\..\src\BaseFx.Events.Generator\BaseFx.Events.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+        <!-- The compiler only loads generator dependencies that are passed as analyzers themselves. -->
+        <ProjectReference Include="..\..\src\BaseFx.CodeAnalysis\BaseFx.CodeAnalysis.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    </ItemGroup>
+
+</Project>

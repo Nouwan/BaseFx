@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <RootNamespace>BaseFx.Events</RootNamespace>
+        <PackageId>BaseFx.Events</PackageId>
+        <Description>BaseFx composable event system</Description>
+        <PackageTags>events;outbox;integration-events;entity-framework-core;source-generator;analyzer</PackageTags>
+        <IsPackable>true</IsPackable>
+        <GenerateDocumentationFile>true</GenerateDocumentationFile>
+        <DevelopmentDependency>false</DevelopmentDependency>
+        <InterceptorsNamespaces>$(InterceptorsNamespaces);BaseFx.Events.Generated</InterceptorsNamespaces>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" />
+        <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+        <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" />
+        <PackageReference Include="Microsoft.Extensions.Options" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\BaseFx\BaseFx.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <InternalsVisibleTo Include="BaseFx.Events.Tests" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <!-- Runs on this project too, for its own subscriptions; the generator + analyzer assembly and the BaseFx.CodeAnalysis assembly it uses ship inside this package under analyzers/dotnet/cs. -->
+        <ProjectReference Include="..\BaseFx.Events.Generator\BaseFx.Events.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" PrivateAssets="all" />
+        <!-- The compiler only loads generator dependencies that are passed as analyzers themselves. -->
+        <ProjectReference Include="..\BaseFx.CodeAnalysis\BaseFx.CodeAnalysis.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" PrivateAssets="all" />
+        <None Include="..\BaseFx.Events.Generator\bin\$(Configuration)\netstandard2.0\BaseFx.Events.Generator.dll" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
+        <None Include="..\BaseFx.CodeAnalysis\bin\$(Configuration)\netstandard2.0\BaseFx.CodeAnalysis.dll" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
+        <None Include="README.md" Pack="true" PackagePath="\" />
+        <None Include="build\BaseFx.Events.targets" Pack="true" PackagePath="build\" />
+    </ItemGroup>
+
+</Project>

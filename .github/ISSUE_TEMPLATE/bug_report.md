@@ -15,5 +15,5 @@ assignees: ''
 Suggested (numbered) steps to reproduce this bug
 
 **Environment**
- - Plugboard version: [e.g. 0.1.0]
+ - BaseFx version: [e.g. 0.1.0]
  - .NET SDK: [output of `dotnet --version`]

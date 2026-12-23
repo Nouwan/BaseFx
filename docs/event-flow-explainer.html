@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Plugboard.Events: event flow explainer</title>
+<title>BaseFx.Events: event flow explainer</title>
 <style>
   /* Gruvbox: light by default, dark when the system asks for it */
   :root {
@@ -267,7 +267,7 @@
 <body>
 <main>
   <section class="panel bar">
-    <h1>Plugboard.Events: event flow explainer</h1>
+    <h1>BaseFx.Events: event flow explainer</h1>
     <div class="group">
       <button id="play" class="primary" data-act="play">Pause</button>
       <button data-act="back" title="Previous step (left arrow)">Back</button>
@@ -374,7 +374,7 @@
 <dialog id="config" class="panel">
   <h2>Config <span class="spacer"></span><button class="small" data-act="defaults">Defaults</button>
     <form method="dialog"><button class="small primary">Close</button></form></h2>
-  <h3>PlugboardEventsOptions</h3>
+  <h3>BaseFxEventsOptions</h3>
   <div id="cfgOptions"></div>
   <h3>Internal subscriptions (simulation only)</h3>
   <div id="cfgSim"></div>
@@ -390,7 +390,7 @@
 
 const SEC = 1000, MIN = 60 * SEC;
 const PICKUP = 500, BATCH = 10, MAX_HOSTS = 10;
-// PlugboardEventsOptions, in seconds. NodeTimeout is not an option: it is six heartbeats.
+// BaseFxEventsOptions, in seconds. NodeTimeout is not an option: it is six heartbeats.
 const OPTIONS = [
   { key: 'heartbeat', name: 'HeartbeatInterval', value: 10 },
   { key: 'deadnode', name: 'DeadNodeCheckInterval', value: 30 },
@@ -867,10 +867,10 @@ function doneInternal(host, name, id) {
   if (!item) { return; }
   queue.running = [];
 
-  const where = `plugboard.${name} on ${label(host)}`, now = state.now, rows = state.db.queue;
+  const where = `basefx.${name} on ${label(host)}`, now = state.now, rows = state.db.queue;
   const idle = text => record('tick', `${name} on ${label(host)}`, `${where} handled ${INTERNAL.find(entry => entry.sub === name).on}: ${text}`, [host.id, host.node]);
   const found = (title, text, list) => record('timer', title, `${where} ${text}: ${listing(list)}. It published ClaimableEventFound for each; ` +
-    'plugboard.claim claims them one at a time.', list.map(row => row.id).concat(host.id));
+    'basefx.claim claims them one at a time.', list.map(row => row.id).concat(host.id));
 
   if (!host.db) {
     // Every internal subscription starts with a query or an update: without a database it throws and the delivery is dropped.
@@ -907,7 +907,7 @@ function doneInternal(host, name, id) {
     if (dead.length) {
       record('timer', `${dead.map(node => short(node.id)).join(', ')} found dead`,
         `${where} found ${plural(dead.length, 'node')} without a heartbeat for more than {NT} and published DeadNodeFound for each. ` +
-        'plugboard.dead-node-release does the releasing.', dead.map(node => node.id).concat(host.id));
+        'basefx.dead-node-release does the releasing.', dead.map(node => node.id).concat(host.id));
     } else { idle('it looked for nodes whose LastSeen is older than {NT} and found none.'); }
   } else if (name === 'dead-node-release') {
     const node = state.db.nodes.find(candidate => candidate.id === item.node), released = rows.filter(row => row.lockedBy === item.node);
@@ -1316,7 +1316,7 @@ function hostSkeleton(host) {
     `<div class="lane" title="${sub}: ${describe(definition, true)}"><div class="name">${sub}<em>${describe(definition, false)}</em></div>` +
     `<div class="cell" data-cell="${sub}:waiting"></div><div class="cell" data-cell="${sub}:running"></div></div>`).join('');
 
-  const internal = INTERNAL.map(item => `<div class="lane" title="plugboard.${item.sub}: not durable, 1 worker, handles ${item.on}">` +
+  const internal = INTERNAL.map(item => `<div class="lane" title="basefx.${item.sub}: not durable, 1 worker, handles ${item.on}">` +
     `<div class="name">${item.sub}<em>on ${item.on}</em></div>` +
     `<div class="cell" data-icell="${item.sub}:waiting"></div><div class="cell" data-icell="${item.sub}:running"></div></div>`).join('');
 
