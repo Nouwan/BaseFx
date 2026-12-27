@@ -37,7 +37,7 @@ internal sealed class EndpointAnalyzerTests
         """);
 
     [Test]
-    public Task Analyze_WithInstanceMapEndpoint_ShouldReportPB101() => Analyze("""
+    public Task Analyze_WithInstanceMapEndpoint_ShouldReportBFX101() => Analyze("""
         using BaseFx.Endpoints;
         using Microsoft.AspNetCore.Routing;
 
@@ -49,7 +49,7 @@ internal sealed class EndpointAnalyzerTests
         """);
 
     [Test]
-    public Task Analyze_WithPrivateMapEndpoint_ShouldReportPB101() => Analyze("""
+    public Task Analyze_WithPrivateMapEndpoint_ShouldReportBFX101() => Analyze("""
         using BaseFx.Endpoints;
         using Microsoft.AspNetCore.Routing;
 
@@ -61,7 +61,7 @@ internal sealed class EndpointAnalyzerTests
         """);
 
     [Test]
-    public Task Analyze_WithWrongParameterType_ShouldReportPB101() => Analyze("""
+    public Task Analyze_WithWrongParameterType_ShouldReportBFX101() => Analyze("""
         using BaseFx.Endpoints;
         using Microsoft.AspNetCore.Routing;
 
@@ -73,7 +73,7 @@ internal sealed class EndpointAnalyzerTests
         """);
 
     [Test]
-    public Task Analyze_WithNonVoidMapEndpoint_ShouldReportPB101() => Analyze("""
+    public Task Analyze_WithNonVoidMapEndpoint_ShouldReportBFX101() => Analyze("""
         using BaseFx.Endpoints;
         using Microsoft.AspNetCore.Routing;
 
@@ -85,7 +85,7 @@ internal sealed class EndpointAnalyzerTests
         """);
 
     [Test]
-    public Task Analyze_WithGenericMapEndpoint_ShouldReportPB101() => Analyze("""
+    public Task Analyze_WithGenericMapEndpoint_ShouldReportBFX101() => Analyze("""
         using BaseFx.Endpoints;
         using Microsoft.AspNetCore.Routing;
 
@@ -97,7 +97,7 @@ internal sealed class EndpointAnalyzerTests
         """);
 
     [Test]
-    public Task Analyze_WithGroupMissingCreateGroup_ShouldReportPB102() => Analyze("""
+    public Task Analyze_WithGroupMissingCreateGroup_ShouldReportBFX102() => Analyze("""
         using BaseFx.Endpoints;
 
         [EndpointGroup]
@@ -105,7 +105,7 @@ internal sealed class EndpointAnalyzerTests
         """);
 
     [Test]
-    public Task Analyze_WithVoidCreateGroup_ShouldReportPB102() => Analyze("""
+    public Task Analyze_WithVoidCreateGroup_ShouldReportBFX102() => Analyze("""
         using BaseFx.Endpoints;
         using Microsoft.AspNetCore.Routing;
 
@@ -117,7 +117,7 @@ internal sealed class EndpointAnalyzerTests
         """);
 
     [Test]
-    public Task Analyze_WithLegacyConfigure_ShouldReportPB102() => Analyze("""
+    public Task Analyze_WithLegacyConfigure_ShouldReportBFX102() => Analyze("""
         using BaseFx.Endpoints;
         using Microsoft.AspNetCore.Routing;
 
@@ -129,7 +129,7 @@ internal sealed class EndpointAnalyzerTests
         """);
 
     [Test]
-    public Task Analyze_WithUnmarkedGroupType_ShouldReportPB103() => Analyze("""
+    public Task Analyze_WithUnmarkedGroupType_ShouldReportBFX103() => Analyze("""
         using BaseFx.Endpoints;
         using Microsoft.AspNetCore.Routing;
 
@@ -146,7 +146,7 @@ internal sealed class EndpointAnalyzerTests
         """);
 
     [Test]
-    public Task Analyze_WithMapEndpointInGenericType_ShouldReportPB104() => Analyze("""
+    public Task Analyze_WithMapEndpointInGenericType_ShouldReportBFX104() => Analyze("""
         using BaseFx.Endpoints;
         using Microsoft.AspNetCore.Routing;
 
@@ -158,7 +158,7 @@ internal sealed class EndpointAnalyzerTests
         """);
 
     [Test]
-    public Task Analyze_WithMapEndpointNestedInGenericType_ShouldReportPB104() => Analyze("""
+    public Task Analyze_WithMapEndpointNestedInGenericType_ShouldReportBFX104() => Analyze("""
         using BaseFx.Endpoints;
         using Microsoft.AspNetCore.Routing;
 
@@ -185,7 +185,7 @@ internal sealed class EndpointAnalyzerTests
         """);
 
     [Test]
-    public Task Analyze_WithGenericGroup_ShouldReportPB104() => Analyze("""
+    public Task Analyze_WithGenericGroup_ShouldReportBFX104() => Analyze("""
         using BaseFx.Endpoints;
         using Microsoft.AspNetCore.Routing;
 
@@ -197,7 +197,7 @@ internal sealed class EndpointAnalyzerTests
         """);
 
     [Test]
-    public Task Analyze_WithGroupNestedInGenericType_ShouldReportPB104() => Analyze("""
+    public Task Analyze_WithGroupNestedInGenericType_ShouldReportBFX104() => Analyze("""
         using BaseFx.Endpoints;
         using Microsoft.AspNetCore.Routing;
 
@@ -212,7 +212,7 @@ internal sealed class EndpointAnalyzerTests
         """);
 
     [Test]
-    public Task Analyze_WithDuplicateGroupNames_ShouldReportPB105() => Analyze("""
+    public Task Analyze_WithDuplicateGroupNames_ShouldReportBFX105() => Analyze("""
         using BaseFx.Endpoints;
         using Microsoft.AspNetCore.Routing;
 
