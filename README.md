@@ -1,3 +1,5 @@
+![BaseFx](https://raw.githubusercontent.com/Nouwan/BaseFx/main/assets/banner.png)
+
 # BaseFx
 BaseFx is pre-1.0. The public API may change in any minor release until 1.0.0.
 
