@@ -10,6 +10,7 @@
         <Authors>Nouwan</Authors>
         <PackageLicenseExpression>MIT</PackageLicenseExpression>
         <PackageReadmeFile>README.md</PackageReadmeFile>
+        <PackageIcon>icon.png</PackageIcon>
         <RepositoryType>git</RepositoryType>
         <RepositoryUrl>https://github.com/Nouwan/BaseFx</RepositoryUrl>
         <PackageProjectUrl>https://github.com/Nouwan/BaseFx</PackageProjectUrl>
@@ -29,4 +30,8 @@
     <PropertyGroup>
         <NoWarn>CS1591</NoWarn>
     </PropertyGroup>
+
+    <ItemGroup>
+        <None Include="$(MSBuildThisFileDirectory)assets/icon.png" Pack="true" PackagePath="\" Visible="false" />
+    </ItemGroup>
 </Project>
