@@ -1,7 +1,6 @@
+using BaseFx.CodeAnalysis.Testing;
 using BaseFx.Endpoints.Generator;
 using JetBrains.Annotations;
-using Microsoft.CodeAnalysis.CSharp.Testing;
-using Microsoft.CodeAnalysis.Testing;
 using NUnit.Framework;
 
 namespace BaseFx.Endpoints.Tests;
@@ -173,6 +172,18 @@ internal sealed class EndpointAnalyzerTests
         """);
 
     [Test]
+    public Task Analyze_WithInstanceMapEndpointInGenericType_ShouldReportBoth() => Analyze("""
+        using BaseFx.Endpoints;
+        using Microsoft.AspNetCore.Routing;
+
+        public class Broken<T>
+        {
+            [MapEndpoint]
+            public void {|BFX101,BFX104:Map|}(IEndpointRouteBuilder app) { }
+        }
+        """);
+
+    [Test]
     public Task Analyze_WithAbstractGroup_ShouldReportNothing() => Analyze("""
         using BaseFx.Endpoints;
         using Microsoft.AspNetCore.Routing;
@@ -236,14 +247,6 @@ internal sealed class EndpointAnalyzerTests
         """);
 
     [AssertionMethod]
-    private static Task Analyze(string source)
-    {
-        var test = new CSharpAnalyzerTest<EndpointAnalyzer, DefaultVerifier>
-        {
-            TestCode = source,
-            ReferenceAssemblies = TestReferences.Net100AspNetCore
-        };
-        test.TestState.AdditionalReferences.Add(typeof(MapEndpointAttribute).Assembly);
-        return test.RunAsync();
-    }
+    private static Task Analyze(string source) =>
+        RoslynAssert.DiagnosticsAsync<EndpointAnalyzer>(source);
 }
