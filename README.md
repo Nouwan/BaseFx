@@ -15,6 +15,7 @@ BaseFx is made up of the following packages:
 | [`BaseFx.Events`](src/BaseFx.Events/README.md)             | Define (durable) events and subscribe one or more handlers |
 | `BaseFx`                                                   | Utilities for the other BaseFx projects    |
 | `BaseFx.CodeAnalysis`                                      | Utilities for writing source generators and analyzers      |
+| [`BaseFx.CodeAnalysis.Testing`](src/BaseFx.CodeAnalysis.Testing/README.md) | Test source generators and analyzers with any test framework |
 
 ## Build
 

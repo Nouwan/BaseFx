@@ -2,6 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/BaseFx/BaseFx.csproj" />
     <Project Path="src/BaseFx.CodeAnalysis/BaseFx.CodeAnalysis.csproj" />
+    <Project Path="src/BaseFx.CodeAnalysis.Testing/BaseFx.CodeAnalysis.Testing.csproj" />
     <Project Path="src/BaseFx.Endpoints/BaseFx.Endpoints.csproj" />
     <Project Path="src/BaseFx.Endpoints.Generator/BaseFx.Endpoints.Generator.csproj" />
     <Project Path="src/BaseFx.Events/BaseFx.Events.csproj" />
@@ -10,6 +11,7 @@
   <Folder Name="/tests/">
     <Project Path="tests/BaseFx.Tests/BaseFx.Tests.csproj" />
     <Project Path="tests/BaseFx.CodeAnalysis.Tests/BaseFx.CodeAnalysis.Tests.csproj" />
+    <Project Path="tests/BaseFx.CodeAnalysis.Testing.Tests/BaseFx.CodeAnalysis.Testing.Tests.csproj" />
     <Project Path="tests/BaseFx.Endpoints.Tests/BaseFx.Endpoints.Tests.csproj" />
     <Project Path="tests/BaseFx.Events.Tests/BaseFx.Events.Tests.csproj" />
     <Project Path="tests/BaseFx.Events.Tests.ReferencedModule/BaseFx.Events.Tests.ReferencedModule.csproj" />
