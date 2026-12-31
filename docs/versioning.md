@@ -14,7 +14,7 @@ The package version is derived from git tags by [MinVer](https://github.com/adam
 Tag the commit on `main` and push the tag:
 
 ```shell
-git tag v1.2.0
+git tag -a v1.2.0 -m "v1.2.0"
 git push origin v1.2.0
 ```
 
@@ -25,7 +25,7 @@ Branch from its tag, fix, and tag the patch version on that branch:
 ```shell
 git checkout -b hotfix/1.1.x v1.1.0
 # fix, commit
-git tag v1.1.1
+git tag -a v1.1.1 -m "v1.1.1"
 git push origin hotfix/1.1.x v1.1.1
 ```
 
