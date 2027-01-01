@@ -11,9 +11,6 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" />
-        <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Analyzer.Testing" />
-        <PackageReference Include="Microsoft.CodeAnalysis.CSharp.SourceGenerators.Testing" />
         <PackageReference Include="Microsoft.NET.Test.Sdk" />
         <PackageReference Include="NUnit" />
         <PackageReference Include="NUnit.Analyzers">
@@ -21,10 +18,10 @@
             <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
         </PackageReference>
         <PackageReference Include="NUnit3TestAdapter" />
-        <PackageReference Include="System.Security.Cryptography.Pkcs" />
     </ItemGroup>
 
     <ItemGroup>
+        <ProjectReference Include="..\..\src\BaseFx.CodeAnalysis.Testing\BaseFx.CodeAnalysis.Testing.csproj" />
         <ProjectReference Include="..\..\src\BaseFx.Endpoints\BaseFx.Endpoints.csproj" />
         <ProjectReference Include="..\..\src\BaseFx.Endpoints.Generator\BaseFx.Endpoints.Generator.csproj" />
     </ItemGroup>
