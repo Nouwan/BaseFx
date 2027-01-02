@@ -8,7 +8,6 @@
         <OutputType>Exe</OutputType>
         <EnableNUnitRunner>true</EnableNUnitRunner>
         <TestingPlatformDotnetTestSupport>true</TestingPlatformDotnetTestSupport>
-        <InterceptorsNamespaces>$(InterceptorsNamespaces);BaseFx.Events.Generated</InterceptorsNamespaces>
     </PropertyGroup>
 
     <ItemGroup>
@@ -34,6 +33,7 @@
 
     <ItemGroup>
         <ProjectReference Include="..\..\src\BaseFx.Events\BaseFx.Events.csproj" />
+        <ProjectReference Include="..\..\src\BaseFx.CodeAnalysis.Testing\BaseFx.CodeAnalysis.Testing.csproj" />
         <ProjectReference Include="..\BaseFx.Events.Tests.ReferencedModule\BaseFx.Events.Tests.ReferencedModule.csproj" />
         <ProjectReference Include="..\..\src\BaseFx.Events.Generator\BaseFx.Events.Generator.csproj" OutputItemType="Analyzer" />
         <!-- The compiler only loads generator dependencies that are passed as analyzers themselves. -->

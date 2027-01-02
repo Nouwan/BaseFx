@@ -1,5 +1,4 @@
 using System.ComponentModel;
-using System.Diagnostics.CodeAnalysis;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace BaseFx.Events;
@@ -43,7 +42,7 @@ public static class SubscriptionServiceCollectionExtensions
     }
 }
 
-/// <summary>Subscribes handlers to events; the calls are rewritten into typed registrations at compile time.</summary>
+/// <summary>Subscribes handlers to events.</summary>
 public sealed class SubscriptionsBuilder
 {
     private readonly List<SubscriptionBuilder> _builders = [];
@@ -53,17 +52,11 @@ public sealed class SubscriptionsBuilder
     internal IReadOnlyList<SubscriptionBuilder> Builders => _builders;
 
     /// <summary>Subscribes <paramref name="subscriber"/> to event types of its first parameter.</summary>
-    [SuppressMessage("Performance", "CA1822:Mark members as static", Justification = "The call is rewritten by the generator and needs the instance.")]
-    public SubscriptionBuilder Subscribe(string name, Delegate subscriber) => throw NotIntercepted(name);
+    public SubscriptionBuilder Subscribe(string name, Delegate subscriber) => SubscriptionServices.Register(this, name, subscriber);
 
     internal SubscriptionBuilder Add(SubscriptionBuilder builder)
     {
         _builders.Add(builder);
         return builder;
     }
-
-    private static InvalidOperationException NotIntercepted(string name) => new(
-        $"Event subscriber '{name}' was subscribed with Subscribe(...) but the call was not rewritten at compile time. " +
-        "BaseFx.Events generates the typed registration; make sure the package reference is present and the " +
-        "BaseFx.Events.Generated namespace is listed in InterceptorsNamespaces (the package's build targets do this).");
 }

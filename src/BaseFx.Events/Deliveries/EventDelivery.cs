@@ -54,7 +54,9 @@ public sealed class EventDelivery
             Id = Guid.CreateVersion7(),
         };
 
-    internal TEvent Read<TEvent>() => JsonSerializer.Deserialize<TEvent>(Payload, EventJson.Options)!;
+    internal TEvent Read<TEvent>() => (TEvent)Read(typeof(TEvent));
+
+    internal object Read(Type eventType) => JsonSerializer.Deserialize(Payload, eventType, EventJson.Options)!;
 
     internal void Reserve(NodeId node, DateTimeOffset now)
     {
