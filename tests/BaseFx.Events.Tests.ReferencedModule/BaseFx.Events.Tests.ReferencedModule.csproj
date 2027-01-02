@@ -5,7 +5,6 @@
         <TargetFramework>net10.0</TargetFramework>
         <RootNamespace>BaseFx.Events.Tests.ReferencedModule</RootNamespace>
         <IsPackable>false</IsPackable>
-        <InterceptorsNamespaces>$(InterceptorsNamespaces);BaseFx.Events.Generated</InterceptorsNamespaces>
     </PropertyGroup>
 
     <ItemGroup>

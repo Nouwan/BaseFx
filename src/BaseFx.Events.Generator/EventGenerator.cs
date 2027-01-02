@@ -10,6 +10,8 @@ namespace BaseFx.Events.Generator;
 [Generator]
 public sealed class EventGenerator : IIncrementalGenerator
 {
+    private const string InterceptorsNamespace = "BaseFx.Events.Generated";
+
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
         IncrementalValueProvider<EquatableArray<string>> subscribeMethods = context.SyntaxProvider
@@ -33,15 +35,25 @@ public sealed class EventGenerator : IIncrementalGenerator
             .Combine(module)
             .Select(static (input, _) => new RegistrationModel(input.Left.Left.Left, input.Left.Left.Right, input.Left.Right, input.Right));
 
+        IncrementalValueProvider<bool> interceptorsEnabled = context.ParseOptionsProvider
+            .Select(static (options, _) => AreInterceptorsEnabled(options));
+
         IncrementalValueProvider<EquatableArray<InterceptorInfo>> interceptors = context.SyntaxProvider
             .CreateSyntaxProvider(IsSubscribeInvocation, ToInterceptor)
             .WhereNotNull()
+            .Combine(interceptorsEnabled)
+            .Where(static input => input.Right)
+            .Select(static (input, _) => input.Left)
             .Collect()
             .Select(static (items, _) => items.AsEquatableArray());
 
         context.RegisterSourceOutput(registration, EmitRegistration);
         context.RegisterSourceOutput(interceptors, EmitInterceptors);
     }
+
+    private static bool AreInterceptorsEnabled(ParseOptions options) =>
+        options.Features.TryGetValue("InterceptorsNamespaces", out string? namespaces)
+        && namespaces.Split(';').Contains(InterceptorsNamespace);
 
     private static bool IsMethodDeclaration(SyntaxNode node, CancellationToken _) => node is MethodDeclarationSyntax;
 

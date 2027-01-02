@@ -106,7 +106,7 @@ internal static class EventContracts
         return new HandlerSignature(eventType, extras);
     }
 
-    private static HandlerParameter? DescribeExtra(ITypeSymbol type) => type.ToDisplayString() switch
+    private static HandlerParameter? DescribeExtra(ITypeSymbol type) => type.WithNullableAnnotation(NullableAnnotation.None).ToDisplayString() switch
     {
         SubscriptionContextName => new HandlerParameter(ExtraKind.Context, null),
         CancellationTokenName => new HandlerParameter(ExtraKind.CancellationToken, null),
